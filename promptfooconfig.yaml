@@ -1,0 +1,21 @@
+# Promptfoo：用同一套黄金用例对比 prompt_A 与 prompt_B
+description: "选型报价助手 - A/B 两版 prompt 对比"
+
+prompts:
+  - file://prompt_A.cjs
+  - file://prompt_B_自由简版.txt
+
+providers:
+  - id: deepseek:deepseek-chat
+    label: DeepSeek-Chat
+    config:
+      apiKeyEnvar: DEEPSEEK_API_KEY
+      temperature: 0
+  
+defaultTest:
+  options:
+    provider: deepseek:deepseek-chat
+
+tests: file://tests_selectprice.yaml
+
+outputPath: results/ab.json

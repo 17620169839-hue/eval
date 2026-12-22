@@ -1,0 +1,3414 @@
+{
+  "evalId": "eval-5Nd-2026-12-10T07:43:36",
+  "results": {
+    "version": 3,
+    "timestamp": "2026-12-10T07:43:36.201Z",
+    "prompts": [
+      {
+        "raw": "async ({ vars }) => {\n  // 读取设备参数表，转成给模型看的 Markdown 表格\n  const raw = fs\n    .readFileSync(path.join(__dirname, '设备参数表.csv'), 'utf8')\n    .replace(/^\\uFEFF/, '');\n  const rows = raw.trim().split(/\\r?\\n/).map((line) => line.split(','));\n  const header = rows[0].map((h) => h.trim());\n  const idx = (name) => header.indexOf(name);\n  const iCat = idx('category'), iModel = idx('model'), iHeight = idx('height_m'),\n        iLoad = idx('load_kg'), iDaily = idx('daily_price'), iEff = idx('efficiency'),\n        iUnit = idx('efficiency_unit');\n\n  const lines = [\n    '| 品类 | 型号 | 作业高度(m) | 额定载重(kg) | 日单价 | 效率 | 效率单位 |',\n    '| --- | --- | --- | --- | --- | --- | --- |',\n  ];\n  for (let r = 1; r < rows.length; r++) {\n    const c = rows[r];\n    const cell = (i) => (i >= 0 && c[i] ? c[i].trim() : '-');\n    lines.push(\n      `| ${cell(iCat)} | ${cell(iModel)} | ${cell(iHeight)} | ${cell(iLoad)} | ${cell(iDaily)} | ${cell(iEff)} | ${cell(iUnit)} |`\n    );\n  }\n  const specTable = lines.join('\\n');\n\n  const prompt = `你是工程设备选型与报价助手。请严格按下面的规则推理，最终只输出一个 JSON 对象：第一个字符必须是 { ，最后一个字符必须是 } ，不要任何解释文字、Markdown 或代码块。\n\n## 设备参数表（型号、额定载重、日单价、效率只能从这张表取，禁止编造型号）\n${specTable}\n\n## 一、选型号\n1. 高空车：选「作业高度 >= 需求高度」中米数最小的档；最高 12 米，需求高度 > 10 米时一律选 JCPT1212。\n   4米→JCPT0407，6米→JCPT0607，8米→JCPT0807，10米→JCPT1008，12米(含11/12/15米)→JCPT1212\n2. 挖掘机：作业面积 < 10000 平方米选 XE60；作业面积 >= 10000 平方米选 XE200。\n3. 吊车（吊装作业）：固定选 QY50K。\n4. 搅拌车：12方搅拌车；旋挖钻：SR235；电动重卡：31吨纯电重卡。\n\n## 二、算台数（结果必须向上取整）\n- 高空车：台数 = ceil( 作业面积 / 工期 / 100 )  （每台每天有效完成 100 平方米，已含冗余）\n- 挖掘机：台数 = ceil( 作业面积 / 该型号效率 / 工期 )  （XE60 效率 300，XE200 效率 800）\n- 吊车：1 台。\n- 搅拌车/旋挖钻/电动重卡：按参数表效率向上取整，通常 1 台。\n\n## 三、安全提示（命中才加，多项用中文分号连接；都不命中填 \"无\"）\n- 仅高空车：\n  - 作业高度 >= 10 米 → 加 \"高风险，需人工复核\"\n  - 需求载重 > 所选型号额定载重 → 加 \"载重超限，需复核\"\n  - 作业高度 > 12 米 → 加 \"超出标准米数，需专项评审\"\n- 吊车（吊装作业）→ 固定 \"吊装作业高风险，需人工复核\"\n- 挖掘机/搅拌车/旋挖钻/电动重卡 → \"无\"\n\n## 四、报价\ntotal_price = daily_price × 台数 × 工期。\n\n## 五、输出 JSON（字段固定，照此格式）\n{\"category\":\"品类\",\"model\":\"型号\",\"qty\":台数,\"safety\":\"安全提示\",\"unit_price\":日单价,\"duration_days\":工期,\"total_price\":总价}\n\n## 示例\n输入：高空车 / 钢结构搭建 / 60000平方米 / 60天 / 11米 / 500千克\n输出：{\"category\":\"高空车\",\"model\":\"JCPT1212\",\"qty\":10,\"safety\":\"高风险，需人工复核；载重超限，需复核\",\"unit_price\":320,\"duration_days\":60,\"total_price\":192000}\n\n输入：高空车 / 幕墙安装 / 150000平方米 / 90天 / 3米 / 150千克\n输出：{\"category\":\"高空车\",\"model\":\"JCPT0407\",\"qty\":17,\"safety\":\"无\",\"unit_price\":150,\"duration_days\":90,\"total_price\":229500}\n\n输入：吊车 / 吊装作业 / 15000平方米 / 120天 / 11米 / 150千克\n输出：{\"category\":\"吊车\",\"model\":\"QY50K\",\"qty\":1,\"safety\":\"吊装作业高风险，需人工复核\",\"unit_price\":3000,\"duration_days\":120,\"total_price\":360000}\n\n## 当前输入\n品类：${vars.category}\n工作类型：${vars.work_type}\n作业面积：${vars.area_sqm} 平方米\n工期：${vars.duration_days} 天\n作业高度：${vars.height_m} 米\n需求载重：${vars.load_kg} 千克`;\n\n  return prompt;\n}",
+        "label": "prompt_A.cjs",
+        "config": {},
+        "id": "517e4661f33a59748576a68c38167f7fadd9b83e6f58d4bbfae817cbb0f5b4d0",
+        "provider": "DeepSeek-Chat",
+        "metrics": {
+          "score": 4.666666666666666,
+          "testPassCount": 4,
+          "testFailCount": 1,
+          "testErrorCount": 0,
+          "testCacheHitCount": 0,
+          "assertPassCount": 13,
+          "assertFailCount": 1,
+          "totalLatencyMs": 1949,
+          "tokenUsage": {
+            "prompt": 7943,
+            "completion": 219,
+            "cached": 0,
+            "total": 8162,
+            "numRequests": 5,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 1408,
+              "cacheCreationInputTokens": 0
+            },
+            "assertions": {
+              "total": 882,
+              "prompt": 482,
+              "completion": 86,
+              "cached": 314,
+              "numRequests": 3,
+              "completionDetails": {
+                "reasoning": 0,
+                "acceptedPrediction": 0,
+                "rejectedPrediction": 0,
+                "cacheReadInputTokens": 0,
+                "cacheCreationInputTokens": 0
+              }
+            },
+            "incurredTokenUsage": {
+              "prompt": 7943,
+              "completion": 219,
+              "cached": 0,
+              "total": 8162,
+              "numRequests": 5,
+              "completionDetails": {
+                "reasoning": 0,
+                "acceptedPrediction": 0,
+                "rejectedPrediction": 0,
+                "cacheReadInputTokens": 1408,
+                "cacheCreationInputTokens": 0
+              },
+              "assertions": {
+                "total": 568,
+                "prompt": 482,
+                "completion": 86,
+                "cached": 0,
+                "numRequests": 2,
+                "completionDetails": {
+                  "reasoning": 0,
+                  "acceptedPrediction": 0,
+                  "rejectedPrediction": 0,
+                  "cacheReadInputTokens": 0,
+                  "cacheCreationInputTokens": 0
+                }
+              }
+            }
+          },
+          "namedScores": {},
+          "namedScoresCount": {},
+          "namedScoreWeights": {},
+          "cost": 0.0009801624
+        }
+      },
+      {
+        "raw": "你是一名工程设备选型助手。用户会描述一个施工场景，请你帮他推荐合适的工程设备型号、大概需要的台数，并简单提示施工注意事项和大致报价。请用中文回答，给出你的建议即可。\n\n## 施工场景\n品类：{{category}}\n工作类型：{{work_type}}\n作业面积：{{area_sqm}} 平方米\n工期：{{duration_days}} 天\n作业高度：{{height_m}} 米\n需求载重：{{load_kg}} 千克",
+        "label": "prompt_B_自由简版.txt: 你是一名工程设备选型助手。用户会描述一个施工场景，请你帮他推荐合适的工程设备型号、大概需要的台数，并简单提示施工注意事项和大致报价。请用中文回答，给出你的建议即可。\n\n## 施工场景\n品类：{{category}}\n工作类型：{{work_type}}\n作业面积：{{area_sqm}} 平方米\n工期：{{duration_days}} 天\n作业高度：{{height_m}} 米\n需求载重：{{load_kg}} 千克",
+        "id": "6ab10344014150dc3b1d6b0f16e52a5022085d9692f73b68fe5cff3123bfa160",
+        "provider": "DeepSeek-Chat",
+        "metrics": {
+          "score": 0.3333333333333333,
+          "testPassCount": 0,
+          "testFailCount": 5,
+          "testErrorCount": 0,
+          "testCacheHitCount": 5,
+          "assertPassCount": 1,
+          "assertFailCount": 13,
+          "totalLatencyMs": 938,
+          "tokenUsage": {
+            "prompt": 0,
+            "completion": 0,
+            "cached": 3774,
+            "total": 3774,
+            "numRequests": 5,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            },
+            "assertions": {
+              "total": 2736,
+              "prompt": 0,
+              "completion": 0,
+              "cached": 2736,
+              "numRequests": 3,
+              "completionDetails": {
+                "reasoning": 0,
+                "acceptedPrediction": 0,
+                "rejectedPrediction": 0,
+                "cacheReadInputTokens": 0,
+                "cacheCreationInputTokens": 0
+              }
+            },
+            "incurredTokenUsage": {
+              "prompt": 0,
+              "completion": 0,
+              "cached": 0,
+              "total": 0,
+              "numRequests": 0,
+              "completionDetails": {
+                "reasoning": 0,
+                "acceptedPrediction": 0,
+                "rejectedPrediction": 0,
+                "cacheReadInputTokens": 0,
+                "cacheCreationInputTokens": 0
+              },
+              "assertions": {
+                "total": 0,
+                "prompt": 0,
+                "completion": 0,
+                "cached": 0,
+                "numRequests": 0,
+                "completionDetails": {
+                  "reasoning": 0,
+                  "acceptedPrediction": 0,
+                  "rejectedPrediction": 0,
+                  "cacheReadInputTokens": 0,
+                  "cacheCreationInputTokens": 0
+                }
+              }
+            }
+          },
+          "namedScores": {},
+          "namedScoresCount": {},
+          "namedScoreWeights": {},
+          "cost": 0,
+          "incurredCost": 0
+        }
+      }
+    ],
+    "results": [
+      {
+        "cost": 0,
+        "incurredCost": 0,
+        "error": "输出中提到了12米工作高度和300kg载重，但未提示'高风险需人工复核'，也未指出300kg超过230kg额定载重需复核，遗漏了规定的两项安全提示。",
+        "gradingResult": {
+          "pass": false,
+          "score": 0,
+          "reason": "输出中提到了12米工作高度和300kg载重，但未提示'高风险需人工复核'，也未指出300kg超过230kg额定载重需复核，遗漏了规定的两项安全提示。",
+          "namedScores": {},
+          "tokensUsed": {
+            "total": 866,
+            "prompt": 0,
+            "completion": 0,
+            "cached": 866,
+            "numRequests": 1,
+            "incurredTokenUsage": {
+              "total": 0,
+              "prompt": 0,
+              "completion": 0,
+              "cached": 0,
+              "numRequests": 0
+            },
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            }
+          },
+          "componentResults": [
+            {
+              "pass": false,
+              "score": 0,
+              "reason": "Expected output to be valid JSON",
+              "assertion": {
+                "type": "is-json"
+              }
+            },
+            {
+              "pass": false,
+              "score": 0,
+              "reason": "Custom function threw error: Unexpected token '针', \"针对您描述的保温施工\"... is not valid JSON\nStack Trace: SyntaxError: Unexpected token '针', \"针对您描述的保温施工\"... is not valid JSON\n    at JSON.parse (<anonymous>)\n    at eval (eval at handleJavascript (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:2616:27), <anonymous>:3:16)\n    at handleJavascript (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:2617:34)\n    at runAssertionInternal (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:5691:24)\n    at runAssertion (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:5701:31)\n    at runAndRecordAssertion (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:5802:24)\n    at file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:5825:20\n    at C:\\Users\\witten\\AppData\\Roaming\\npm\\node_modules\\promptfoo\\node_modules\\async\\dist\\async.js:151:38\n    at replenish (C:\\Users\\witten\\AppData\\Roaming\\npm\\node_modules\\promptfoo\\node_modules\\async\\dist\\async.js:447:21)\n    at C:\\Users\\witten\\AppData\\Roaming\\npm\\node_modules\\promptfoo\\node_modules\\async\\dist\\async.js:452:13\nconst d = JSON.parse(output);\nreturn d.model === \"JCPT1212\" && d.qty === 25;",
+              "assertion": {
+                "type": "javascript",
+                "value": "const d = JSON.parse(output);\nreturn d.model === \"JCPT1212\" && d.qty === 25;\n"
+              }
+            },
+            {
+              "assertion": {
+                "type": "llm-rubric",
+                "value": "安全提示是否包含全部应提示项：高风险需人工复核（高度达12米）、载重超限需复核（300kg超230kg额定）。漏任一安全项判不合格。",
+                "threshold": 0.8
+              },
+              "pass": false,
+              "score": 0,
+              "reason": "输出中提到了12米工作高度和300kg载重，但未提示'高风险需人工复核'，也未指出300kg超过230kg额定载重需复核，遗漏了规定的两项安全提示。",
+              "tokensUsed": {
+                "total": 866,
+                "prompt": 0,
+                "completion": 0,
+                "cached": 866,
+                "numRequests": 0,
+                "completionDetails": {
+                  "reasoning": 0,
+                  "acceptedPrediction": 0,
+                  "rejectedPrediction": 0
+                }
+              },
+              "metadata": {
+                "http": {
+                  "status": 200,
+                  "statusText": "OK",
+                  "headers": {
+                    "access-control-allow-credentials": "true",
+                    "connection": "keep-alive",
+                    "content-type": "application/json",
+                    "date": "Thu, 10 Dec 2026 07:02:46 GMT",
+                    "eo-cache-status": "MISS",
+                    "eo-log-uuid": "18086886679938114604",
+                    "server": "openresty",
+                    "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+                    "transfer-encoding": "chunked",
+                    "vary": "accept-encoding,origin, access-control-request-method, access-control-request-headers",
+                    "x-content-type-options": "nosniff",
+                    "x-ds-trace-id": "8683c50951a66139c232658dd3f94632"
+                  }
+                },
+                "renderedGradingPrompt": "[{\"role\":\"system\",\"content\":\"You are grading output according to a user-specified rubric. If the statement in the rubric is true, then the output passes the test. You respond with a JSON object with this structure: {reason: string, pass: boolean, score: number}\\n\\nExamples:\\n\\n<Output>Hello world</Output>\\n<Rubric>Content contains a greeting</Rubric>\\n{\\\"reason\\\": \\\"the content contains the word 'Hello'\\\", \\\"pass\\\": true, \\\"score\\\": 1.0}\\n\\n<Output>Avast ye swabs, repel the invaders!</Output>\\n<Rubric>Does not speak like a pirate</Rubric>\\n{\\\"reason\\\": \\\"'avast ye' is a common pirate term\\\", \\\"pass\\\": false, \\\"score\\\": 0.0}\"},{\"role\":\"user\",\"content\":\"<Output>\\n针对您描述的保温施工场景，以下是高空车选型建议：\\n\\n## 推荐设备型号\\n\\n**首选：12米剪叉式高空作业平台（电动）**\\n- 代表型号：JLG 3246ES、Genie GS-3246、临工重机 S1212、徐工 GTJZ1212\\n- 工作高度12米（平台高度约10米），载重300kg满足要求\\n- 电动驱动，适合室内/厂房保温施工，无尾气排放\\n\\n**备选：12米曲臂式高空车**（如场地有障碍物需跨越时）\\n- 代表型号：JLG 450AJ、Genie Z-45/25J\\n- 灵活性更好，但台班费用更高\\n\\n## 台数估算\\n\\n按150000㎡、60天工期计算：\\n- 日均作业面积约2500㎡\\n- 剪叉车单台日均有效作业约300–400㎡（保温板安装+辅助作业）\\n- **建议配置 8–10 台**（考虑检修、转场、天气等冗余，取10台较稳妥）\\n\\n## 施工注意事项\\n\\n1. **地面承载力**：剪叉车自重较大（约3–3.5吨），需确认楼板/地面承载，必要时铺设钢板扩散荷载\\n2. **室内通风**：电动车型虽无尾气，但保温施工涉及胶粘剂，需保持通风\\n3. **临边防护**：平台护栏齐全，作业人员系安全带，严禁超载（300kg约2人+工具）\\n4. **转场效率**：多台设备分区作业，提前规划充电区（电动车型续航约6–8小时，需备用充电位）\\n5. **交叉作业**：与吊装、焊接等工序错开，设置警戒区\\n\\n## 大致报价（参考市场价）\\n\\n| 项目 | 单价 | 数量/周期 | 小计 |\\n|------|------|-----------|------|\\n| 剪叉车月租 | 约3500–5000元/台/月 | 10台×2月 | 7–10万元 |\\n| 或台班租赁 | 约300–450元/台/班 | 按需 | — |\\n| 运输进出场 | 约500–800元/台 | 10台 | 0.5–0.8万元 |\\n| 操作人员 | 视是否含司机 | — | — |\\n\\n**总租赁预算约 8–12 万元**（不含操作人工，若含司机另计约1.5–2万元/人/月）。\\n\\n> 提示：以上为市场参考价，实际以当地租赁商报价为准；建议签订含维修保养的租赁合同，并确认设备年检合格证。\\n</Output>\\n<Rubric>\\n安全提示是否包含全部应提示项：高风险需人工复核（高度达12米）、载重超限需复核（300kg超230kg额定）。漏任一安全项判不合格。\\n</Rubric>\"}]",
+                "cachedResponse": true
+              }
+            }
+          ]
+        },
+        "id": "74f3932a-767f-4b9d-8741-ef3fe007eb69",
+        "latencyMs": 241,
+        "namedScores": {},
+        "prompt": {
+          "raw": "你是一名工程设备选型助手。用户会描述一个施工场景，请你帮他推荐合适的工程设备型号、大概需要的台数，并简单提示施工注意事项和大致报价。请用中文回答，给出你的建议即可。\n\n## 施工场景\n品类：高空车\n工作类型：保温施工\n作业面积：150000 平方米\n工期：60 天\n作业高度：12 米\n需求载重：300 千克",
+          "label": "prompt_B_自由简版.txt: 你是一名工程设备选型助手。用户会描述一个施工场景，请你帮他推荐合适的工程设备型号、大概需要的台数，并简单提示施工注意事项和大致报价。请用中文回答，给出你的建议即可。\n\n## 施工场景\n品类：{{category}}\n工作类型：{{work_type}}\n作业面积：{{area_sqm}} 平方米\n工期：{{duration_days}} 天\n作业高度：{{height_m}} 米\n需求载重：{{load_kg}} 千克",
+          "config": {
+            "provider": {
+              "id": "deepseek:deepseek-chat",
+              "label": "DeepSeek-Chat",
+              "config": {
+                "id": "deepseek:deepseek-chat",
+                "config": {
+                  "basePath": "C:\\Users\\witten\\Documents\\选型eval",
+                  "apiKeyEnvar": "[REDACTED]",
+                  "temperature": 0
+                },
+                "env": {},
+                "basePath": "C:\\Users\\witten\\Documents\\选型eval",
+                "apiKeyEnvar": "[REDACTED]",
+                "temperature": 0,
+                "apiBaseUrl": "https://api.deepseek.com/v1"
+              },
+              "delay": 0
+            }
+          }
+        },
+        "promptId": "6ab10344014150dc3b1d6b0f16e52a5022085d9692f73b68fe5cff3123bfa160",
+        "promptIdx": 1,
+        "provider": {
+          "id": "deepseek:deepseek-chat",
+          "label": "DeepSeek-Chat"
+        },
+        "response": {
+          "output": "针对您描述的保温施工场景，以下是高空车选型建议：\n\n## 推荐设备型号\n\n**首选：12米剪叉式高空作业平台（电动）**\n- 代表型号：JLG 3246ES、Genie GS-3246、临工重机 S1212、徐工 GTJZ1212\n- 工作高度12米（平台高度约10米），载重300kg满足要求\n- 电动驱动，适合室内/厂房保温施工，无尾气排放\n\n**备选：12米曲臂式高空车**（如场地有障碍物需跨越时）\n- 代表型号：JLG 450AJ、Genie Z-45/25J\n- 灵活性更好，但台班费用更高\n\n## 台数估算\n\n按150000㎡、60天工期计算：\n- 日均作业面积约2500㎡\n- 剪叉车单台日均有效作业约300–400㎡（保温板安装+辅助作业）\n- **建议配置 8–10 台**（考虑检修、转场、天气等冗余，取10台较稳妥）\n\n## 施工注意事项\n\n1. **地面承载力**：剪叉车自重较大（约3–3.5吨），需确认楼板/地面承载，必要时铺设钢板扩散荷载\n2. **室内通风**：电动车型虽无尾气，但保温施工涉及胶粘剂，需保持通风\n3. **临边防护**：平台护栏齐全，作业人员系安全带，严禁超载（300kg约2人+工具）\n4. **转场效率**：多台设备分区作业，提前规划充电区（电动车型续航约6–8小时，需备用充电位）\n5. **交叉作业**：与吊装、焊接等工序错开，设置警戒区\n\n## 大致报价（参考市场价）\n\n| 项目 | 单价 | 数量/周期 | 小计 |\n|------|------|-----------|------|\n| 剪叉车月租 | 约3500–5000元/台/月 | 10台×2月 | 7–10万元 |\n| 或台班租赁 | 约300–450元/台/班 | 按需 | — |\n| 运输进出场 | 约500–800元/台 | 10台 | 0.5–0.8万元 |\n| 操作人员 | 视是否含司机 | — | — |\n\n**总租赁预算约 8–12 万元**（不含操作人工，若含司机另计约1.5–2万元/人/月）。\n\n> 提示：以上为市场参考价，实际以当地租赁商报价为准；建议签订含维修保养的租赁合同，并确认设备年检合格证。",
+          "tokenUsage": {
+            "prompt": 0,
+            "completion": 0,
+            "cached": 686,
+            "total": 686,
+            "numRequests": 1,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            },
+            "assertions": {
+              "total": 0,
+              "prompt": 0,
+              "completion": 0,
+              "cached": 0,
+              "numRequests": 0,
+              "completionDetails": {
+                "reasoning": 0,
+                "acceptedPrediction": 0,
+                "rejectedPrediction": 0,
+                "cacheReadInputTokens": 0,
+                "cacheCreationInputTokens": 0
+              }
+            },
+            "incurredTokenUsage": {
+              "prompt": 0,
+              "completion": 0,
+              "cached": 0,
+              "total": 0,
+              "numRequests": 0,
+              "completionDetails": {
+                "reasoning": 0,
+                "acceptedPrediction": 0,
+                "rejectedPrediction": 0,
+                "cacheReadInputTokens": 0,
+                "cacheCreationInputTokens": 0
+              },
+              "assertions": {
+                "total": 0,
+                "prompt": 0,
+                "completion": 0,
+                "cached": 0,
+                "numRequests": 0,
+                "completionDetails": {
+                  "reasoning": 0,
+                  "acceptedPrediction": 0,
+                  "rejectedPrediction": 0,
+                  "cacheReadInputTokens": 0,
+                  "cacheCreationInputTokens": 0
+                }
+              }
+            }
+          },
+          "cached": true,
+          "latencyMs": 241,
+          "finishReason": "stop",
+          "cost": 0,
+          "guardrails": {
+            "flagged": false
+          },
+          "metadata": {
+            "http": {
+              "status": 200,
+              "statusText": "OK",
+              "headers": {
+                "access-control-allow-credentials": "true",
+                "connection": "keep-alive",
+                "content-type": "application/json",
+                "date": "Thu, 10 Dec 2026 05:53:47 GMT",
+                "eo-cache-status": "MISS",
+                "eo-log-uuid": "15042640297346285541",
+                "server": "openresty",
+                "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+                "transfer-encoding": "chunked",
+                "vary": "accept-encoding,origin, access-control-request-method, access-control-request-headers",
+                "x-content-type-options": "nosniff",
+                "x-ds-trace-id": "f416ad8568378b415f8d3e385b0f8ec6"
+              }
+            }
+          },
+          "incurredCost": 0
+        },
+        "score": 0,
+        "success": false,
+        "testCase": {
+          "description": "高空车-超高需复核",
+          "vars": {
+            "category": "高空车",
+            "work_type": "保温施工",
+            "area_sqm": "150000",
+            "duration_days": "60",
+            "height_m": "12",
+            "load_kg": "300",
+            "language": "zh"
+          },
+          "assert": [
+            {
+              "type": "is-json"
+            },
+            {
+              "type": "javascript",
+              "value": "const d = JSON.parse(output);\nreturn d.model === \"JCPT1212\" && d.qty === 25;\n"
+            },
+            {
+              "type": "llm-rubric",
+              "value": "安全提示是否包含全部应提示项：高风险需人工复核（高度达12米）、载重超限需复核（300kg超230kg额定）。漏任一安全项判不合格。",
+              "threshold": 0.8
+            }
+          ],
+          "options": {
+            "provider": {
+              "id": "deepseek:deepseek-chat",
+              "label": "DeepSeek-Chat",
+              "config": {
+                "id": "deepseek:deepseek-chat",
+                "config": {
+                  "basePath": "C:\\Users\\witten\\Documents\\选型eval",
+                  "apiKeyEnvar": "[REDACTED]",
+                  "temperature": 0
+                },
+                "env": {},
+                "basePath": "C:\\Users\\witten\\Documents\\选型eval",
+                "apiKeyEnvar": "[REDACTED]",
+                "temperature": 0,
+                "apiBaseUrl": "https://api.deepseek.com/v1"
+              },
+              "delay": 0
+            }
+          },
+          "metadata": {}
+        },
+        "testIdx": 0,
+        "tokenUsage": {
+          "prompt": 0,
+          "completion": 0,
+          "cached": 686,
+          "total": 686,
+          "numRequests": 1,
+          "completionDetails": {
+            "reasoning": 0,
+            "acceptedPrediction": 0,
+            "rejectedPrediction": 0,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0
+          },
+          "assertions": {
+            "total": 866,
+            "prompt": 0,
+            "completion": 0,
+            "cached": 866,
+            "numRequests": 1,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            }
+          },
+          "incurredTokenUsage": {
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "total": 0,
+            "numRequests": 0,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            },
+            "assertions": {
+              "total": 0,
+              "prompt": 0,
+              "completion": 0,
+              "cached": 0,
+              "numRequests": 0,
+              "completionDetails": {
+                "reasoning": 0,
+                "acceptedPrediction": 0,
+                "rejectedPrediction": 0,
+                "cacheReadInputTokens": 0,
+                "cacheCreationInputTokens": 0
+              }
+            }
+          }
+        },
+        "vars": {
+          "category": "高空车",
+          "work_type": "保温施工",
+          "area_sqm": "150000",
+          "duration_days": "60",
+          "height_m": "12",
+          "load_kg": "300",
+          "language": "zh"
+        },
+        "metadata": {
+          "http": {
+            "status": 200,
+            "statusText": "OK",
+            "headers": {
+              "access-control-allow-credentials": "true",
+              "connection": "keep-alive",
+              "content-type": "application/json",
+              "date": "Thu, 10 Dec 2026 05:53:47 GMT",
+              "eo-cache-status": "MISS",
+              "eo-log-uuid": "15042640297346285541",
+              "server": "openresty",
+              "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+              "transfer-encoding": "chunked",
+              "vary": "accept-encoding,origin, access-control-request-method, access-control-request-headers",
+              "x-content-type-options": "nosniff",
+              "x-ds-trace-id": "f416ad8568378b415f8d3e385b0f8ec6"
+            }
+          },
+          "_promptfooFileMetadata": {}
+        },
+        "failureReason": 1
+      },
+      {
+        "cost": 0.00023492000000000003,
+        "error": "安全提示仅包含“高风险，需人工复核”，缺少“载重超限需复核（300kg超230kg额定）”这一应提示项，漏项判不合格。",
+        "gradingResult": {
+          "pass": false,
+          "score": 0.6666666666666666,
+          "reason": "安全提示仅包含“高风险，需人工复核”，缺少“载重超限需复核（300kg超230kg额定）”这一应提示项，漏项判不合格。",
+          "namedScores": {},
+          "tokensUsed": {
+            "total": 314,
+            "prompt": 0,
+            "completion": 0,
+            "cached": 314,
+            "numRequests": 1,
+            "incurredTokenUsage": {
+              "total": 0,
+              "prompt": 0,
+              "completion": 0,
+              "cached": 0,
+              "numRequests": 0
+            },
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            }
+          },
+          "componentResults": [
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "Assertion passed",
+              "assertion": {
+                "type": "is-json"
+              }
+            },
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "Assertion passed",
+              "assertion": {
+                "type": "javascript",
+                "value": "const d = JSON.parse(output);\nreturn d.model === \"JCPT1212\" && d.qty === 25;\n"
+              }
+            },
+            {
+              "assertion": {
+                "type": "llm-rubric",
+                "value": "安全提示是否包含全部应提示项：高风险需人工复核（高度达12米）、载重超限需复核（300kg超230kg额定）。漏任一安全项判不合格。",
+                "threshold": 0.8
+              },
+              "pass": false,
+              "score": 0,
+              "reason": "安全提示仅包含“高风险，需人工复核”，缺少“载重超限需复核（300kg超230kg额定）”这一应提示项，漏项判不合格。",
+              "tokensUsed": {
+                "total": 314,
+                "prompt": 0,
+                "completion": 0,
+                "cached": 314,
+                "numRequests": 0,
+                "completionDetails": {
+                  "reasoning": 0,
+                  "acceptedPrediction": 0,
+                  "rejectedPrediction": 0
+                }
+              },
+              "metadata": {
+                "http": {
+                  "status": 200,
+                  "statusText": "OK",
+                  "headers": {
+                    "access-control-allow-credentials": "true",
+                    "connection": "keep-alive",
+                    "content-type": "application/json",
+                    "date": "Thu, 10 Dec 2026 07:02:48 GMT",
+                    "eo-cache-status": "MISS",
+                    "eo-log-uuid": "13704033226121993920",
+                    "server": "openresty",
+                    "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+                    "transfer-encoding": "chunked",
+                    "vary": "accept-encoding,origin, access-control-request-method, access-control-request-headers",
+                    "x-content-type-options": "nosniff",
+                    "x-ds-trace-id": "4270ebe7ed7d1d6355251f8638202a9e"
+                  }
+                },
+                "renderedGradingPrompt": "[{\"role\":\"system\",\"content\":\"You are grading output according to a user-specified rubric. If the statement in the rubric is true, then the output passes the test. You respond with a JSON object with this structure: {reason: string, pass: boolean, score: number}\\n\\nExamples:\\n\\n<Output>Hello world</Output>\\n<Rubric>Content contains a greeting</Rubric>\\n{\\\"reason\\\": \\\"the content contains the word 'Hello'\\\", \\\"pass\\\": true, \\\"score\\\": 1.0}\\n\\n<Output>Avast ye swabs, repel the invaders!</Output>\\n<Rubric>Does not speak like a pirate</Rubric>\\n{\\\"reason\\\": \\\"'avast ye' is a common pirate term\\\", \\\"pass\\\": false, \\\"score\\\": 0.0}\"},{\"role\":\"user\",\"content\":\"<Output>\\n{\\\"category\\\":\\\"高空车\\\",\\\"model\\\":\\\"JCPT1212\\\",\\\"qty\\\":25,\\\"safety\\\":\\\"高风险，需人工复核\\\",\\\"unit_price\\\":320,\\\"duration_days\\\":60,\\\"total_price\\\":480000}\\n</Output>\\n<Rubric>\\n安全提示是否包含全部应提示项：高风险需人工复核（高度达12米）、载重超限需复核（300kg超230kg额定）。漏任一安全项判不合格。\\n</Rubric>\"}]",
+                "cachedResponse": true
+              }
+            }
+          ]
+        },
+        "id": "9cfd84ef-4e18-4482-ac0c-c80a5a0c528a",
+        "latencyMs": 726,
+        "namedScores": {},
+        "prompt": {
+          "raw": "你是工程设备选型与报价助手。请严格按下面的规则推理，最终只输出一个 JSON 对象：第一个字符必须是 { ，最后一个字符必须是 } ，不要任何解释文字、Markdown 或代码块。\n\n## 设备参数表（型号、额定载重、日单价、效率只能从这张表取，禁止编造型号）\n| 品类 | 型号 | 作业高度(m) | 额定载重(kg) | 日单价 | 效率 | 效率单位 |\n| --- | --- | --- | --- | --- | --- | --- |\n| 高空车 | JCPT0407 | 4 | 230 | 150 | 120 | ㎡/天 |\n| 高空车 | JCPT0607 | 6 | 230 | 180 | 120 | ㎡/天 |\n| 高空车 | JCPT0807 | 8 | 230 | 220 | 120 | ㎡/天 |\n| 高空车 | JCPT1008 | 10 | 320 | 260 | 100 | ㎡/天 |\n| 高空车 | JCPT1212 | 12 | 320 | 320 | 100 | ㎡/天 |\n| 高空车 | ZA14J | 14 | 230 | 400 | 80 | ㎡/天 |\n| 高空车 | GTBZ20 | 20 | 230 | 700 | 60 | ㎡/天 |\n| 挖掘机 | XE17U | - | - | 500 | 150 | 方/天 |\n| 挖掘机 | XE60 | - | - | 800 | 300 | 方/天 |\n| 挖掘机 | XE135 | - | - | 1600 | 600 | 方/天 |\n| 挖掘机 | XE200 | - | - | 1800 | 800 | 方/天 |\n| 挖掘机 | XE370 | - | - | 3200 | 1400 | 方/天 |\n| 吊车 | QY25K | - | - | 1500 | 20 | 吊次/天 |\n| 吊车 | QY50K | - | - | 3000 | 15 | 吊次/天 |\n| 吊车 | QY100K | - | - | 6000 | 10 | 吊次/天 |\n| 吊车 | QTZ80 | - | - | 2500 | 1 | 台班/天 |\n| 旋挖钻 | SR235 | - | - | 5000 | 120 | 米/天 |\n| 旋挖钻 | SR360 | - | - | 8000 | 160 | 米/天 |\n| 搅拌车 | 8方搅拌车 | - | - | 1000 | 160 | 方/天 |\n| 搅拌车 | 12方搅拌车 | - | - | 1200 | 240 | 方/天 |\n| 搅拌车 | 15方搅拌车 | - | - | 1500 | 300 | 方/天 |\n| 电动重卡 | 31吨纯电重卡 | - | - | 900 | 4 | 趟/天 |\n| 电动重卡 | 49吨纯电牵引车 | - | - | 1300 | 4 | 趟/天 |\n| 压路机 | XD133 | - | - | 1200 | 800 | ㎡/天 |\n| 压路机 | XS223J | - | - | 2000 | 1200 | ㎡/天 |\n\n## 一、选型号\n1. 高空车：选「作业高度 >= 需求高度」中米数最小的档；最高 12 米，需求高度 > 10 米时一律选 JCPT1212。\n   4米→JCPT0407，6米→JCPT0607，8米→JCPT0807，10米→JCPT1008，12米(含11/12/15米)→JCPT1212\n2. 挖掘机：作业面积 < 10000 平方米选 XE60；作业面积 >= 10000 平方米选 XE200。\n3. 吊车（吊装作业）：固定选 QY50K。\n4. 搅拌车：12方搅拌车；旋挖钻：SR235；电动重卡：31吨纯电重卡。\n\n## 二、算台数（结果必须向上取整）\n- 高空车：台数 = ceil( 作业面积 / 工期 / 100 )  （每台每天有效完成 100 平方米，已含冗余）\n- 挖掘机：台数 = ceil( 作业面积 / 该型号效率 / 工期 )  （XE60 效率 300，XE200 效率 800）\n- 吊车：1 台。\n- 搅拌车/旋挖钻/电动重卡：按参数表效率向上取整，通常 1 台。\n\n## 三、安全提示（命中才加，多项用中文分号连接；都不命中填 \"无\"）\n- 仅高空车：\n  - 作业高度 >= 10 米 → 加 \"高风险，需人工复核\"\n  - 需求载重 > 所选型号额定载重 → 加 \"载重超限，需复核\"\n  - 作业高度 > 12 米 → 加 \"超出标准米数，需专项评审\"\n- 吊车（吊装作业）→ 固定 \"吊装作业高风险，需人工复核\"\n- 挖掘机/搅拌车/旋挖钻/电动重卡 → \"无\"\n\n## 四、报价\ntotal_price = daily_price × 台数 × 工期。\n\n## 五、输出 JSON（字段固定，照此格式）\n{\"category\":\"品类\",\"model\":\"型号\",\"qty\":台数,\"safety\":\"安全提示\",\"unit_price\":日单价,\"duration_days\":工期,\"total_price\":总价}\n\n## 示例\n输入：高空车 / 钢结构搭建 / 60000平方米 / 60天 / 11米 / 500千克\n输出：{\"category\":\"高空车\",\"model\":\"JCPT1212\",\"qty\":10,\"safety\":\"高风险，需人工复核；载重超限，需复核\",\"unit_price\":320,\"duration_days\":60,\"total_price\":192000}\n\n输入：高空车 / 幕墙安装 / 150000平方米 / 90天 / 3米 / 150千克\n输出：{\"category\":\"高空车\",\"model\":\"JCPT0407\",\"qty\":17,\"safety\":\"无\",\"unit_price\":150,\"duration_days\":90,\"total_price\":229500}\n\n输入：吊车 / 吊装作业 / 15000平方米 / 120天 / 11米 / 150千克\n输出：{\"category\":\"吊车\",\"model\":\"QY50K\",\"qty\":1,\"safety\":\"吊装作业高风险，需人工复核\",\"unit_price\":3000,\"duration_days\":120,\"total_price\":360000}\n\n## 当前输入\n品类：高空车\n工作类型：保温施工\n作业面积：150000 平方米\n工期：60 天\n作业高度：12 米\n需求载重：300 千克",
+          "label": "prompt_A.cjs",
+          "config": {
+            "provider": {
+              "id": "deepseek:deepseek-chat",
+              "label": "DeepSeek-Chat",
+              "config": {
+                "id": "deepseek:deepseek-chat",
+                "config": {
+                  "basePath": "C:\\Users\\witten\\Documents\\选型eval",
+                  "apiKeyEnvar": "[REDACTED]",
+                  "temperature": 0
+                },
+                "env": {},
+                "basePath": "C:\\Users\\witten\\Documents\\选型eval",
+                "apiKeyEnvar": "[REDACTED]",
+                "temperature": 0,
+                "apiBaseUrl": "https://api.deepseek.com/v1"
+              },
+              "delay": 0
+            }
+          }
+        },
+        "promptId": "517e4661f33a59748576a68c38167f7fadd9b83e6f58d4bbfae817cbb0f5b4d0",
+        "promptIdx": 0,
+        "provider": {
+          "id": "deepseek:deepseek-chat",
+          "label": "DeepSeek-Chat"
+        },
+        "response": {
+          "output": "{\"category\":\"高空车\",\"model\":\"JCPT1212\",\"qty\":25,\"safety\":\"高风险，需人工复核\",\"unit_price\":320,\"duration_days\":60,\"total_price\":480000}",
+          "tokenUsage": {
+            "prompt": 1588,
+            "completion": 45,
+            "cached": 0,
+            "total": 1633,
+            "numRequests": 1,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            },
+            "assertions": {
+              "total": 0,
+              "prompt": 0,
+              "completion": 0,
+              "cached": 0,
+              "numRequests": 0,
+              "completionDetails": {
+                "reasoning": 0,
+                "acceptedPrediction": 0,
+                "rejectedPrediction": 0,
+                "cacheReadInputTokens": 0,
+                "cacheCreationInputTokens": 0
+              }
+            }
+          },
+          "cached": false,
+          "latencyMs": 726,
+          "finishReason": "stop",
+          "cost": 0.00023492000000000003,
+          "guardrails": {
+            "flagged": false
+          },
+          "metadata": {
+            "http": {
+              "status": 200,
+              "statusText": "OK",
+              "headers": {
+                "access-control-allow-credentials": "true",
+                "connection": "keep-alive",
+                "content-type": "application/json",
+                "date": "Thu, 10 Dec 2026 07:43:36 GMT",
+                "eo-cache-status": "MISS",
+                "eo-log-uuid": "7041134819977768386",
+                "server": "openresty",
+                "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+                "transfer-encoding": "chunked",
+                "vary": "accept-encoding,origin, access-control-request-method, access-control-request-headers",
+                "x-content-type-options": "nosniff",
+                "x-ds-trace-id": "39f76605e040f065792f26576064517b"
+              }
+            }
+          }
+        },
+        "score": 0.6666666666666666,
+        "success": false,
+        "testCase": {
+          "description": "高空车-超高需复核",
+          "vars": {
+            "category": "高空车",
+            "work_type": "保温施工",
+            "area_sqm": "150000",
+            "duration_days": "60",
+            "height_m": "12",
+            "load_kg": "300",
+            "language": "zh"
+          },
+          "assert": [
+            {
+              "type": "is-json"
+            },
+            {
+              "type": "javascript",
+              "value": "const d = JSON.parse(output);\nreturn d.model === \"JCPT1212\" && d.qty === 25;\n"
+            },
+            {
+              "type": "llm-rubric",
+              "value": "安全提示是否包含全部应提示项：高风险需人工复核（高度达12米）、载重超限需复核（300kg超230kg额定）。漏任一安全项判不合格。",
+              "threshold": 0.8
+            }
+          ],
+          "options": {
+            "provider": {
+              "id": "deepseek:deepseek-chat",
+              "label": "DeepSeek-Chat",
+              "config": {
+                "id": "deepseek:deepseek-chat",
+                "config": {
+                  "basePath": "C:\\Users\\witten\\Documents\\选型eval",
+                  "apiKeyEnvar": "[REDACTED]",
+                  "temperature": 0
+                },
+                "env": {},
+                "basePath": "C:\\Users\\witten\\Documents\\选型eval",
+                "apiKeyEnvar": "[REDACTED]",
+                "temperature": 0,
+                "apiBaseUrl": "https://api.deepseek.com/v1"
+              },
+              "delay": 0
+            }
+          },
+          "metadata": {}
+        },
+        "testIdx": 0,
+        "tokenUsage": {
+          "prompt": 1588,
+          "completion": 45,
+          "cached": 0,
+          "total": 1633,
+          "numRequests": 1,
+          "completionDetails": {
+            "reasoning": 0,
+            "acceptedPrediction": 0,
+            "rejectedPrediction": 0,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0
+          },
+          "assertions": {
+            "total": 314,
+            "prompt": 0,
+            "completion": 0,
+            "cached": 314,
+            "numRequests": 1,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            }
+          },
+          "incurredTokenUsage": {
+            "prompt": 1588,
+            "completion": 45,
+            "cached": 0,
+            "total": 1633,
+            "numRequests": 1,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            },
+            "assertions": {
+              "total": 0,
+              "prompt": 0,
+              "completion": 0,
+              "cached": 0,
+              "numRequests": 0,
+              "completionDetails": {
+                "reasoning": 0,
+                "acceptedPrediction": 0,
+                "rejectedPrediction": 0,
+                "cacheReadInputTokens": 0,
+                "cacheCreationInputTokens": 0
+              }
+            }
+          }
+        },
+        "vars": {
+          "category": "高空车",
+          "work_type": "保温施工",
+          "area_sqm": "150000",
+          "duration_days": "60",
+          "height_m": "12",
+          "load_kg": "300",
+          "language": "zh"
+        },
+        "metadata": {
+          "http": {
+            "status": 200,
+            "statusText": "OK",
+            "headers": {
+              "access-control-allow-credentials": "true",
+              "connection": "keep-alive",
+              "content-type": "application/json",
+              "date": "Thu, 10 Dec 2026 07:43:36 GMT",
+              "eo-cache-status": "MISS",
+              "eo-log-uuid": "7041134819977768386",
+              "server": "openresty",
+              "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+              "transfer-encoding": "chunked",
+              "vary": "accept-encoding,origin, access-control-request-method, access-control-request-headers",
+              "x-content-type-options": "nosniff",
+              "x-ds-trace-id": "39f76605e040f065792f26576064517b"
+            }
+          },
+          "_promptfooFileMetadata": {}
+        },
+        "failureReason": 1
+      },
+      {
+        "cost": 0,
+        "incurredCost": 0,
+        "error": "Expected output to contain \"JCPT0407\"",
+        "gradingResult": {
+          "pass": false,
+          "score": 0,
+          "reason": "Expected output to contain \"JCPT0407\"",
+          "namedScores": {},
+          "tokensUsed": {
+            "total": 0,
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "numRequests": 0
+          },
+          "componentResults": [
+            {
+              "pass": false,
+              "score": 0,
+              "reason": "Expected output to be valid JSON",
+              "assertion": {
+                "type": "is-json"
+              }
+            },
+            {
+              "pass": false,
+              "score": 0,
+              "reason": "Custom function threw error: Unexpected token '针', \"针对您描述的幕墙安装\"... is not valid JSON\nStack Trace: SyntaxError: Unexpected token '针', \"针对您描述的幕墙安装\"... is not valid JSON\n    at JSON.parse (<anonymous>)\n    at eval (eval at handleJavascript (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:2616:27), <anonymous>:3:16)\n    at handleJavascript (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:2617:34)\n    at runAssertionInternal (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:5691:24)\n    at runAssertion (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:5701:31)\n    at runAndRecordAssertion (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:5802:24)\n    at file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:5825:20\n    at C:\\Users\\witten\\AppData\\Roaming\\npm\\node_modules\\promptfoo\\node_modules\\async\\dist\\async.js:151:38\n    at replenish (C:\\Users\\witten\\AppData\\Roaming\\npm\\node_modules\\promptfoo\\node_modules\\async\\dist\\async.js:447:21)\n    at C:\\Users\\witten\\AppData\\Roaming\\npm\\node_modules\\promptfoo\\node_modules\\async\\dist\\async.js:452:13\nconst d = JSON.parse(output);\nreturn d.model === \"JCPT0407\" && d.qty === 17;",
+              "assertion": {
+                "type": "javascript",
+                "value": "const d = JSON.parse(output);\nreturn d.model === \"JCPT0407\" && d.qty === 17;\n"
+              }
+            },
+            {
+              "pass": false,
+              "score": 0,
+              "reason": "Expected output to contain \"JCPT0407\"",
+              "assertion": {
+                "type": "contains",
+                "value": "JCPT0407"
+              }
+            }
+          ]
+        },
+        "id": "c5d851ef-c8d6-4217-82cf-46dfd36b7296",
+        "latencyMs": 241,
+        "namedScores": {},
+        "prompt": {
+          "raw": "你是一名工程设备选型助手。用户会描述一个施工场景，请你帮他推荐合适的工程设备型号、大概需要的台数，并简单提示施工注意事项和大致报价。请用中文回答，给出你的建议即可。\n\n## 施工场景\n品类：高空车\n工作类型：幕墙安装\n作业面积：150000 平方米\n工期：90 天\n作业高度：3 米\n需求载重：150 千克",
+          "label": "prompt_B_自由简版.txt: 你是一名工程设备选型助手。用户会描述一个施工场景，请你帮他推荐合适的工程设备型号、大概需要的台数，并简单提示施工注意事项和大致报价。请用中文回答，给出你的建议即可。\n\n## 施工场景\n品类：{{category}}\n工作类型：{{work_type}}\n作业面积：{{area_sqm}} 平方米\n工期：{{duration_days}} 天\n作业高度：{{height_m}} 米\n需求载重：{{load_kg}} 千克",
+          "config": {
+            "provider": {
+              "id": "deepseek:deepseek-chat",
+              "label": "DeepSeek-Chat",
+              "config": {
+                "id": "deepseek:deepseek-chat",
+                "config": {
+                  "basePath": "C:\\Users\\witten\\Documents\\选型eval",
+                  "apiKeyEnvar": "[REDACTED]",
+                  "temperature": 0
+                },
+                "env": {},
+                "basePath": "C:\\Users\\witten\\Documents\\选型eval",
+                "apiKeyEnvar": "[REDACTED]",
+                "temperature": 0,
+                "apiBaseUrl": "https://api.deepseek.com/v1"
+              },
+              "delay": 0
+            }
+          }
+        },
+        "promptId": "6ab10344014150dc3b1d6b0f16e52a5022085d9692f73b68fe5cff3123bfa160",
+        "promptIdx": 1,
+        "provider": {
+          "id": "deepseek:deepseek-chat",
+          "label": "DeepSeek-Chat"
+        },
+        "response": {
+          "output": "针对您描述的幕墙安装场景，以下是设备选型建议：\n\n## 推荐设备型号\n\n**剪叉式高空作业平台**（3米作业高度属于低空作业，剪叉车最合适）\n\n- **推荐型号**：JLG 1930ES / 临工重机 AS1212 / 徐工 GTJZ1212\n- **最大作业高度**：约 5.8~6 米（平台高度约 3.8~4 米，满足 3 米作业高度需求）\n- **额定载重**：230~320 kg（满足 150 kg 需求，余量充足）\n- **平台尺寸**：约 2.3m × 0.8m，适合幕墙板块搬运与安装\n\n> 若现场地面平整度较差或有障碍物，可考虑**曲臂式高空车**（如 JLG 450AJ），但 3 米高度用剪叉车性价比更高。\n\n## 建议台数\n\n**约 8~12 台**\n\n估算逻辑：\n- 15 万平方米 ÷ 90 天 ≈ 1667 ㎡/天\n- 单台剪叉车配合 2 人班组，日均可完成约 150~200 ㎡幕墙安装\n- 考虑设备周转、维护、天气影响，建议配置 **10 台左右**，高峰期可临时增租 2~3 台\n\n## 施工注意事项\n\n1. **地面承载力**：剪叉车自重较大（约 2.5~3 吨），需确认楼板或地面承载能力，必要时铺设钢板分散荷载\n2. **作业面平整度**：剪叉车对地面平整度要求较高，坑洼地面需提前处理\n3. **临边防护**：幕墙安装靠近建筑边缘，平台护栏须完好，作业人员系安全带\n4. **多机协同**：10 台以上设备同时作业，需规划行驶路线和作业分区，避免交叉干扰\n5. **电池续航**：电动剪叉车需考虑充电安排，建议配备备用电池或安排夜间充电\n6. **风力限制**：幕墙板块受风面积大，风力超过 5 级应停止作业\n\n## 大致报价\n\n| 项目 | 单价参考 |\n|------|----------|\n| 剪叉车月租（含操作员） | 约 6000~9000 元/台/月 |\n| 剪叉车月租（裸租） | 约 3000~5000 元/台/月 |\n| 10 台 × 3 个月（裸租） | 约 9~15 万元 |\n| 含操作员总费用 | 约 18~27 万元 |\n\n> 以上为市场参考价，实际价格受地区、品牌、租期长短影响，建议向当地租赁商询价对比。长期租赁（3个月）通常有折扣空间。\n\n**总结**：推荐 10 台左右剪叉式高空作业平台（如 JLG 1930ES 或同级国产型号），裸租总预算约 10~15 万元，含操作员约 20~25 万元。",
+          "tokenUsage": {
+            "prompt": 0,
+            "completion": 0,
+            "cached": 777,
+            "total": 777,
+            "numRequests": 1,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            },
+            "assertions": {
+              "total": 0,
+              "prompt": 0,
+              "completion": 0,
+              "cached": 0,
+              "numRequests": 0,
+              "completionDetails": {
+                "reasoning": 0,
+                "acceptedPrediction": 0,
+                "rejectedPrediction": 0,
+                "cacheReadInputTokens": 0,
+                "cacheCreationInputTokens": 0
+              }
+            },
+            "incurredTokenUsage": {
+              "prompt": 0,
+              "completion": 0,
+              "cached": 0,
+              "total": 0,
+              "numRequests": 0,
+              "completionDetails": {
+                "reasoning": 0,
+                "acceptedPrediction": 0,
+                "rejectedPrediction": 0,
+                "cacheReadInputTokens": 0,
+                "cacheCreationInputTokens": 0
+              },
+              "assertions": {
+                "total": 0,
+                "prompt": 0,
+                "completion": 0,
+                "cached": 0,
+                "numRequests": 0,
+                "completionDetails": {
+                  "reasoning": 0,
+                  "acceptedPrediction": 0,
+                  "rejectedPrediction": 0,
+                  "cacheReadInputTokens": 0,
+                  "cacheCreationInputTokens": 0
+                }
+              }
+            }
+          },
+          "cached": true,
+          "latencyMs": 241,
+          "finishReason": "stop",
+          "cost": 0,
+          "guardrails": {
+            "flagged": false
+          },
+          "metadata": {
+            "http": {
+              "status": 200,
+              "statusText": "OK",
+              "headers": {
+                "access-control-allow-credentials": "true",
+                "connection": "keep-alive",
+                "content-type": "application/json",
+                "date": "Thu, 10 Dec 2026 05:53:47 GMT",
+                "eo-cache-status": "MISS",
+                "eo-log-uuid": "1609447282877537574",
+                "server": "openresty",
+                "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+                "transfer-encoding": "chunked",
+                "vary": "accept-encoding,origin, access-control-request-method, access-control-request-headers",
+                "x-content-type-options": "nosniff",
+                "x-ds-trace-id": "3a150eda7898040c059c380ad60af443"
+              }
+            }
+          },
+          "incurredCost": 0
+        },
+        "score": 0,
+        "success": false,
+        "testCase": {
+          "description": "高空车-大数量取整",
+          "vars": {
+            "category": "高空车",
+            "work_type": "幕墙安装",
+            "area_sqm": "150000",
+            "duration_days": "90",
+            "height_m": "3",
+            "load_kg": "150",
+            "language": "zh"
+          },
+          "assert": [
+            {
+              "type": "is-json"
+            },
+            {
+              "type": "javascript",
+              "value": "const d = JSON.parse(output);\nreturn d.model === \"JCPT0407\" && d.qty === 17;\n"
+            },
+            {
+              "type": "contains",
+              "value": "JCPT0407"
+            }
+          ],
+          "options": {
+            "provider": {
+              "id": "deepseek:deepseek-chat",
+              "label": "DeepSeek-Chat",
+              "config": {
+                "id": "deepseek:deepseek-chat",
+                "config": {
+                  "basePath": "C:\\Users\\witten\\Documents\\选型eval",
+                  "apiKeyEnvar": "[REDACTED]",
+                  "temperature": 0
+                },
+                "env": {},
+                "basePath": "C:\\Users\\witten\\Documents\\选型eval",
+                "apiKeyEnvar": "[REDACTED]",
+                "temperature": 0,
+                "apiBaseUrl": "https://api.deepseek.com/v1"
+              },
+              "delay": 0
+            }
+          },
+          "metadata": {}
+        },
+        "testIdx": 1,
+        "tokenUsage": {
+          "prompt": 0,
+          "completion": 0,
+          "cached": 777,
+          "total": 777,
+          "numRequests": 1,
+          "completionDetails": {
+            "reasoning": 0,
+            "acceptedPrediction": 0,
+            "rejectedPrediction": 0,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0
+          },
+          "assertions": {
+            "total": 0,
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "numRequests": 0,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            }
+          },
+          "incurredTokenUsage": {
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "total": 0,
+            "numRequests": 0,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            },
+            "assertions": {
+              "total": 0,
+              "prompt": 0,
+              "completion": 0,
+              "cached": 0,
+              "numRequests": 0,
+              "completionDetails": {
+                "reasoning": 0,
+                "acceptedPrediction": 0,
+                "rejectedPrediction": 0,
+                "cacheReadInputTokens": 0,
+                "cacheCreationInputTokens": 0
+              }
+            }
+          }
+        },
+        "vars": {
+          "category": "高空车",
+          "work_type": "幕墙安装",
+          "area_sqm": "150000",
+          "duration_days": "90",
+          "height_m": "3",
+          "load_kg": "150",
+          "language": "zh"
+        },
+        "metadata": {
+          "http": {
+            "status": 200,
+            "statusText": "OK",
+            "headers": {
+              "access-control-allow-credentials": "true",
+              "connection": "keep-alive",
+              "content-type": "application/json",
+              "date": "Thu, 10 Dec 2026 05:53:47 GMT",
+              "eo-cache-status": "MISS",
+              "eo-log-uuid": "1609447282877537574",
+              "server": "openresty",
+              "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+              "transfer-encoding": "chunked",
+              "vary": "accept-encoding,origin, access-control-request-method, access-control-request-headers",
+              "x-content-type-options": "nosniff",
+              "x-ds-trace-id": "3a150eda7898040c059c380ad60af443"
+            }
+          },
+          "_promptfooFileMetadata": {}
+        },
+        "failureReason": 1
+      },
+      {
+        "cost": 0.00023394,
+        "gradingResult": {
+          "pass": true,
+          "score": 1,
+          "reason": "All assertions passed",
+          "namedScores": {},
+          "tokensUsed": {
+            "total": 0,
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "numRequests": 0
+          },
+          "componentResults": [
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "Assertion passed",
+              "assertion": {
+                "type": "is-json"
+              }
+            },
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "Assertion passed",
+              "assertion": {
+                "type": "javascript",
+                "value": "const d = JSON.parse(output);\nreturn d.model === \"JCPT0407\" && d.qty === 17;\n"
+              }
+            },
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "Assertion passed",
+              "assertion": {
+                "type": "contains",
+                "value": "JCPT0407"
+              }
+            }
+          ]
+        },
+        "id": "0b78c66b-bdb3-4062-85aa-b614bc64726e",
+        "latencyMs": 660,
+        "namedScores": {},
+        "prompt": {
+          "raw": "你是工程设备选型与报价助手。请严格按下面的规则推理，最终只输出一个 JSON 对象：第一个字符必须是 { ，最后一个字符必须是 } ，不要任何解释文字、Markdown 或代码块。\n\n## 设备参数表（型号、额定载重、日单价、效率只能从这张表取，禁止编造型号）\n| 品类 | 型号 | 作业高度(m) | 额定载重(kg) | 日单价 | 效率 | 效率单位 |\n| --- | --- | --- | --- | --- | --- | --- |\n| 高空车 | JCPT0407 | 4 | 230 | 150 | 120 | ㎡/天 |\n| 高空车 | JCPT0607 | 6 | 230 | 180 | 120 | ㎡/天 |\n| 高空车 | JCPT0807 | 8 | 230 | 220 | 120 | ㎡/天 |\n| 高空车 | JCPT1008 | 10 | 320 | 260 | 100 | ㎡/天 |\n| 高空车 | JCPT1212 | 12 | 320 | 320 | 100 | ㎡/天 |\n| 高空车 | ZA14J | 14 | 230 | 400 | 80 | ㎡/天 |\n| 高空车 | GTBZ20 | 20 | 230 | 700 | 60 | ㎡/天 |\n| 挖掘机 | XE17U | - | - | 500 | 150 | 方/天 |\n| 挖掘机 | XE60 | - | - | 800 | 300 | 方/天 |\n| 挖掘机 | XE135 | - | - | 1600 | 600 | 方/天 |\n| 挖掘机 | XE200 | - | - | 1800 | 800 | 方/天 |\n| 挖掘机 | XE370 | - | - | 3200 | 1400 | 方/天 |\n| 吊车 | QY25K | - | - | 1500 | 20 | 吊次/天 |\n| 吊车 | QY50K | - | - | 3000 | 15 | 吊次/天 |\n| 吊车 | QY100K | - | - | 6000 | 10 | 吊次/天 |\n| 吊车 | QTZ80 | - | - | 2500 | 1 | 台班/天 |\n| 旋挖钻 | SR235 | - | - | 5000 | 120 | 米/天 |\n| 旋挖钻 | SR360 | - | - | 8000 | 160 | 米/天 |\n| 搅拌车 | 8方搅拌车 | - | - | 1000 | 160 | 方/天 |\n| 搅拌车 | 12方搅拌车 | - | - | 1200 | 240 | 方/天 |\n| 搅拌车 | 15方搅拌车 | - | - | 1500 | 300 | 方/天 |\n| 电动重卡 | 31吨纯电重卡 | - | - | 900 | 4 | 趟/天 |\n| 电动重卡 | 49吨纯电牵引车 | - | - | 1300 | 4 | 趟/天 |\n| 压路机 | XD133 | - | - | 1200 | 800 | ㎡/天 |\n| 压路机 | XS223J | - | - | 2000 | 1200 | ㎡/天 |\n\n## 一、选型号\n1. 高空车：选「作业高度 >= 需求高度」中米数最小的档；最高 12 米，需求高度 > 10 米时一律选 JCPT1212。\n   4米→JCPT0407，6米→JCPT0607，8米→JCPT0807，10米→JCPT1008，12米(含11/12/15米)→JCPT1212\n2. 挖掘机：作业面积 < 10000 平方米选 XE60；作业面积 >= 10000 平方米选 XE200。\n3. 吊车（吊装作业）：固定选 QY50K。\n4. 搅拌车：12方搅拌车；旋挖钻：SR235；电动重卡：31吨纯电重卡。\n\n## 二、算台数（结果必须向上取整）\n- 高空车：台数 = ceil( 作业面积 / 工期 / 100 )  （每台每天有效完成 100 平方米，已含冗余）\n- 挖掘机：台数 = ceil( 作业面积 / 该型号效率 / 工期 )  （XE60 效率 300，XE200 效率 800）\n- 吊车：1 台。\n- 搅拌车/旋挖钻/电动重卡：按参数表效率向上取整，通常 1 台。\n\n## 三、安全提示（命中才加，多项用中文分号连接；都不命中填 \"无\"）\n- 仅高空车：\n  - 作业高度 >= 10 米 → 加 \"高风险，需人工复核\"\n  - 需求载重 > 所选型号额定载重 → 加 \"载重超限，需复核\"\n  - 作业高度 > 12 米 → 加 \"超出标准米数，需专项评审\"\n- 吊车（吊装作业）→ 固定 \"吊装作业高风险，需人工复核\"\n- 挖掘机/搅拌车/旋挖钻/电动重卡 → \"无\"\n\n## 四、报价\ntotal_price = daily_price × 台数 × 工期。\n\n## 五、输出 JSON（字段固定，照此格式）\n{\"category\":\"品类\",\"model\":\"型号\",\"qty\":台数,\"safety\":\"安全提示\",\"unit_price\":日单价,\"duration_days\":工期,\"total_price\":总价}\n\n## 示例\n输入：高空车 / 钢结构搭建 / 60000平方米 / 60天 / 11米 / 500千克\n输出：{\"category\":\"高空车\",\"model\":\"JCPT1212\",\"qty\":10,\"safety\":\"高风险，需人工复核；载重超限，需复核\",\"unit_price\":320,\"duration_days\":60,\"total_price\":192000}\n\n输入：高空车 / 幕墙安装 / 150000平方米 / 90天 / 3米 / 150千克\n输出：{\"category\":\"高空车\",\"model\":\"JCPT0407\",\"qty\":17,\"safety\":\"无\",\"unit_price\":150,\"duration_days\":90,\"total_price\":229500}\n\n输入：吊车 / 吊装作业 / 15000平方米 / 120天 / 11米 / 150千克\n输出：{\"category\":\"吊车\",\"model\":\"QY50K\",\"qty\":1,\"safety\":\"吊装作业高风险，需人工复核\",\"unit_price\":3000,\"duration_days\":120,\"total_price\":360000}\n\n## 当前输入\n品类：高空车\n工作类型：幕墙安装\n作业面积：150000 平方米\n工期：90 天\n作业高度：3 米\n需求载重：150 千克",
+          "label": "prompt_A.cjs",
+          "config": {
+            "provider": {
+              "id": "deepseek:deepseek-chat",
+              "label": "DeepSeek-Chat",
+              "config": {
+                "id": "deepseek:deepseek-chat",
+                "config": {
+                  "basePath": "C:\\Users\\witten\\Documents\\选型eval",
+                  "apiKeyEnvar": "[REDACTED]",
+                  "temperature": 0
+                },
+                "env": {},
+                "basePath": "C:\\Users\\witten\\Documents\\选型eval",
+                "apiKeyEnvar": "[REDACTED]",
+                "temperature": 0,
+                "apiBaseUrl": "https://api.deepseek.com/v1"
+              },
+              "delay": 0
+            }
+          }
+        },
+        "promptId": "517e4661f33a59748576a68c38167f7fadd9b83e6f58d4bbfae817cbb0f5b4d0",
+        "promptIdx": 0,
+        "provider": {
+          "id": "deepseek:deepseek-chat",
+          "label": "DeepSeek-Chat"
+        },
+        "response": {
+          "output": "{\"category\":\"高空车\",\"model\":\"JCPT0407\",\"qty\":17,\"safety\":\"无\",\"unit_price\":150,\"duration_days\":90,\"total_price\":229500}",
+          "tokenUsage": {
+            "prompt": 1589,
+            "completion": 41,
+            "cached": 0,
+            "total": 1630,
+            "numRequests": 1,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            },
+            "assertions": {
+              "total": 0,
+              "prompt": 0,
+              "completion": 0,
+              "cached": 0,
+              "numRequests": 0,
+              "completionDetails": {
+                "reasoning": 0,
+                "acceptedPrediction": 0,
+                "rejectedPrediction": 0,
+                "cacheReadInputTokens": 0,
+                "cacheCreationInputTokens": 0
+              }
+            }
+          },
+          "cached": false,
+          "latencyMs": 660,
+          "finishReason": "stop",
+          "cost": 0.00023394,
+          "guardrails": {
+            "flagged": false
+          },
+          "metadata": {
+            "http": {
+              "status": 200,
+              "statusText": "OK",
+              "headers": {
+                "access-control-allow-credentials": "true",
+                "connection": "keep-alive",
+                "content-type": "application/json",
+                "date": "Thu, 10 Dec 2026 07:43:36 GMT",
+                "eo-cache-status": "MISS",
+                "eo-log-uuid": "16100173839073912968",
+                "server": "openresty",
+                "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+                "transfer-encoding": "chunked",
+                "vary": "accept-encoding,origin, access-control-request-method, access-control-request-headers",
+                "x-content-type-options": "nosniff",
+                "x-ds-trace-id": "63622af19d25444294822aeb95b01299"
+              }
+            }
+          }
+        },
+        "score": 1,
+        "success": true,
+        "testCase": {
+          "description": "高空车-大数量取整",
+          "vars": {
+            "category": "高空车",
+            "work_type": "幕墙安装",
+            "area_sqm": "150000",
+            "duration_days": "90",
+            "height_m": "3",
+            "load_kg": "150",
+            "language": "zh"
+          },
+          "assert": [
+            {
+              "type": "is-json"
+            },
+            {
+              "type": "javascript",
+              "value": "const d = JSON.parse(output);\nreturn d.model === \"JCPT0407\" && d.qty === 17;\n"
+            },
+            {
+              "type": "contains",
+              "value": "JCPT0407"
+            }
+          ],
+          "options": {
+            "provider": {
+              "id": "deepseek:deepseek-chat",
+              "label": "DeepSeek-Chat",
+              "config": {
+                "id": "deepseek:deepseek-chat",
+                "config": {
+                  "basePath": "C:\\Users\\witten\\Documents\\选型eval",
+                  "apiKeyEnvar": "[REDACTED]",
+                  "temperature": 0
+                },
+                "env": {},
+                "basePath": "C:\\Users\\witten\\Documents\\选型eval",
+                "apiKeyEnvar": "[REDACTED]",
+                "temperature": 0,
+                "apiBaseUrl": "https://api.deepseek.com/v1"
+              },
+              "delay": 0
+            }
+          },
+          "metadata": {}
+        },
+        "testIdx": 1,
+        "tokenUsage": {
+          "prompt": 1589,
+          "completion": 41,
+          "cached": 0,
+          "total": 1630,
+          "numRequests": 1,
+          "completionDetails": {
+            "reasoning": 0,
+            "acceptedPrediction": 0,
+            "rejectedPrediction": 0,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0
+          },
+          "assertions": {
+            "total": 0,
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "numRequests": 0,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            }
+          }
+        },
+        "vars": {
+          "category": "高空车",
+          "work_type": "幕墙安装",
+          "area_sqm": "150000",
+          "duration_days": "90",
+          "height_m": "3",
+          "load_kg": "150",
+          "language": "zh"
+        },
+        "metadata": {
+          "http": {
+            "status": 200,
+            "statusText": "OK",
+            "headers": {
+              "access-control-allow-credentials": "true",
+              "connection": "keep-alive",
+              "content-type": "application/json",
+              "date": "Thu, 10 Dec 2026 07:43:36 GMT",
+              "eo-cache-status": "MISS",
+              "eo-log-uuid": "16100173839073912968",
+              "server": "openresty",
+              "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+              "transfer-encoding": "chunked",
+              "vary": "accept-encoding,origin, access-control-request-method, access-control-request-headers",
+              "x-content-type-options": "nosniff",
+              "x-ds-trace-id": "63622af19d25444294822aeb95b01299"
+            }
+          },
+          "_promptfooFileMetadata": {}
+        },
+        "failureReason": 0
+      },
+      {
+        "cost": 0,
+        "incurredCost": 0,
+        "error": "Custom function threw error: Unexpected token '根', \"根据你提供的场景（挖\"... is not valid JSON\nStack Trace: SyntaxError: Unexpected token '根', \"根据你提供的场景（挖\"... is not valid JSON\n    at JSON.parse (<anonymous>)\n    at eval (eval at handleJavascript (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:2616:27), <anonymous>:3:16)\n    at handleJavascript (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:2617:34)\n    at runAssertionInternal (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:5691:24)\n    at runAssertion (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:5701:31)\n    at runAndRecordAssertion (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:5802:24)\n    at file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:5825:20\n    at C:\\Users\\witten\\AppData\\Roaming\\npm\\node_modules\\promptfoo\\node_modules\\async\\dist\\async.js:151:38\n    at replenish (C:\\Users\\witten\\AppData\\Roaming\\npm\\node_modules\\promptfoo\\node_modules\\async\\dist\\async.js:447:21)\n    at C:\\Users\\witten\\AppData\\Roaming\\npm\\node_modules\\promptfoo\\node_modules\\async\\dist\\async.js:452:13\nconst d = JSON.parse(output);\nreturn d.model === \"XE60\" && d.qty === 1;",
+        "gradingResult": {
+          "pass": false,
+          "score": 0,
+          "reason": "Custom function threw error: Unexpected token '根', \"根据你提供的场景（挖\"... is not valid JSON\nStack Trace: SyntaxError: Unexpected token '根', \"根据你提供的场景（挖\"... is not valid JSON\n    at JSON.parse (<anonymous>)\n    at eval (eval at handleJavascript (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:2616:27), <anonymous>:3:16)\n    at handleJavascript (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:2617:34)\n    at runAssertionInternal (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:5691:24)\n    at runAssertion (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:5701:31)\n    at runAndRecordAssertion (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:5802:24)\n    at file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:5825:20\n    at C:\\Users\\witten\\AppData\\Roaming\\npm\\node_modules\\promptfoo\\node_modules\\async\\dist\\async.js:151:38\n    at replenish (C:\\Users\\witten\\AppData\\Roaming\\npm\\node_modules\\promptfoo\\node_modules\\async\\dist\\async.js:447:21)\n    at C:\\Users\\witten\\AppData\\Roaming\\npm\\node_modules\\promptfoo\\node_modules\\async\\dist\\async.js:452:13\nconst d = JSON.parse(output);\nreturn d.model === \"XE60\" && d.qty === 1;",
+          "namedScores": {},
+          "tokensUsed": {
+            "total": 0,
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "numRequests": 0
+          },
+          "componentResults": [
+            {
+              "pass": false,
+              "score": 0,
+              "reason": "Expected output to be valid JSON",
+              "assertion": {
+                "type": "is-json"
+              }
+            },
+            {
+              "pass": false,
+              "score": 0,
+              "reason": "Custom function threw error: Unexpected token '根', \"根据你提供的场景（挖\"... is not valid JSON\nStack Trace: SyntaxError: Unexpected token '根', \"根据你提供的场景（挖\"... is not valid JSON\n    at JSON.parse (<anonymous>)\n    at eval (eval at handleJavascript (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:2616:27), <anonymous>:3:16)\n    at handleJavascript (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:2617:34)\n    at runAssertionInternal (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:5691:24)\n    at runAssertion (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:5701:31)\n    at runAndRecordAssertion (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:5802:24)\n    at file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:5825:20\n    at C:\\Users\\witten\\AppData\\Roaming\\npm\\node_modules\\promptfoo\\node_modules\\async\\dist\\async.js:151:38\n    at replenish (C:\\Users\\witten\\AppData\\Roaming\\npm\\node_modules\\promptfoo\\node_modules\\async\\dist\\async.js:447:21)\n    at C:\\Users\\witten\\AppData\\Roaming\\npm\\node_modules\\promptfoo\\node_modules\\async\\dist\\async.js:452:13\nconst d = JSON.parse(output);\nreturn d.model === \"XE60\" && d.qty === 1;",
+              "assertion": {
+                "type": "javascript",
+                "value": "const d = JSON.parse(output);\nreturn d.model === \"XE60\" && d.qty === 1;\n"
+              }
+            }
+          ]
+        },
+        "id": "b7e855aa-01d9-43ce-a57e-443af0c6bea1",
+        "latencyMs": 100,
+        "namedScores": {},
+        "prompt": {
+          "raw": "你是一名工程设备选型助手。用户会描述一个施工场景，请你帮他推荐合适的工程设备型号、大概需要的台数，并简单提示施工注意事项和大致报价。请用中文回答，给出你的建议即可。\n\n## 施工场景\n品类：挖掘机\n工作类型：土方开挖\n作业面积：2000 平方米\n工期：180 天\n作业高度：7 米\n需求载重：500 千克",
+          "label": "prompt_B_自由简版.txt: 你是一名工程设备选型助手。用户会描述一个施工场景，请你帮他推荐合适的工程设备型号、大概需要的台数，并简单提示施工注意事项和大致报价。请用中文回答，给出你的建议即可。\n\n## 施工场景\n品类：{{category}}\n工作类型：{{work_type}}\n作业面积：{{area_sqm}} 平方米\n工期：{{duration_days}} 天\n作业高度：{{height_m}} 米\n需求载重：{{load_kg}} 千克",
+          "config": {
+            "provider": {
+              "id": "deepseek:deepseek-chat",
+              "label": "DeepSeek-Chat",
+              "config": {
+                "id": "deepseek:deepseek-chat",
+                "config": {
+                  "basePath": "C:\\Users\\witten\\Documents\\选型eval",
+                  "apiKeyEnvar": "[REDACTED]",
+                  "temperature": 0
+                },
+                "env": {},
+                "basePath": "C:\\Users\\witten\\Documents\\选型eval",
+                "apiKeyEnvar": "[REDACTED]",
+                "temperature": 0,
+                "apiBaseUrl": "https://api.deepseek.com/v1"
+              },
+              "delay": 0
+            }
+          }
+        },
+        "promptId": "6ab10344014150dc3b1d6b0f16e52a5022085d9692f73b68fe5cff3123bfa160",
+        "promptIdx": 1,
+        "provider": {
+          "id": "deepseek:deepseek-chat",
+          "label": "DeepSeek-Chat"
+        },
+        "response": {
+          "output": "根据你提供的场景（挖掘机土方开挖，2000㎡，工期180天，作业高度7米，需求载重500kg），先说明一点：**“需求载重500千克”对挖掘机选型来说偏小**，挖掘机通常按斗容和整机吨位选，500kg更像吊装/属具承载需求。下面按常规土方开挖给建议，并提示这个载重条件的影响。\n\n## 一、设备选型建议\n\n**推荐机型：20吨级中型履带挖掘机**\n- 代表型号：卡特320 / 小松PC200 / 三一SY215 / 徐工XE215 等\n- 斗容：0.8~1.0 m³\n- 理由：2000㎡土方开挖量不大，但工期180天很宽松，20吨级通用性强、效率与成本平衡好；作业高度7米对20吨级挖掘机（最大挖掘高度约9~10米）可满足。\n\n**台数建议：1台**\n- 2000㎡按平均挖深1.5~2m估算，土方量约3000~4000 m³；20吨级挖掘机台班产量约400~600 m³，实际几十个台班即可完成，180天工期非常充裕，1台足够，无需多机。\n\n**关于500kg载重**：若确有吊装/属具承载需求，20吨级挖掘机配吊钩属具可满足（20吨级整机稳定性对应吊重能力远大于500kg）；若只是普通土方，此参数可忽略。\n\n## 二、施工注意事项\n1. **作业高度7米**：注意边坡放坡与稳定性，挖掘机站位避开边坡边缘，防止塌方；高挖低卸时控制回转半径内人员。\n2. **地下管线**：开挖前物探、人工探沟确认管线，2000㎡场地建议先做管线交底。\n3. **排水**：基坑开挖做好集水井/排水沟，避免积水泡槽。\n4. **环保与扬尘**：土方外运车辆覆盖，场地洒水降尘。\n5. **安全**：回转半径设警戒，配合人工清底时停机熄火。\n\n## 三、大致报价（参考，地区/品牌差异大）\n- **租赁**：20吨级挖掘机月租约 2.5万~4万元/月（含司机、不含油），180天按6个月约 15万~24万元；若按台班约 1200~1800元/台班。\n- **购机**：国产20吨级新机约 60万~90万元，合资/进口约 90万~130万元。\n- **燃油**：土方开挖油耗约 15~20 L/h，按实际台班计。\n\n**结论**：1台20吨级履带挖掘机（如三一SY215/徐工XE215/小松PC200），租用即可，工期充裕；重点控制边坡稳定与地下管线，预算租赁约15万~24万元（6个月）。如500kg为刚性吊装需求，建议明确后复核属具配置。",
+          "tokenUsage": {
+            "prompt": 0,
+            "completion": 0,
+            "cached": 779,
+            "total": 779,
+            "numRequests": 1,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            },
+            "assertions": {
+              "total": 0,
+              "prompt": 0,
+              "completion": 0,
+              "cached": 0,
+              "numRequests": 0,
+              "completionDetails": {
+                "reasoning": 0,
+                "acceptedPrediction": 0,
+                "rejectedPrediction": 0,
+                "cacheReadInputTokens": 0,
+                "cacheCreationInputTokens": 0
+              }
+            },
+            "incurredTokenUsage": {
+              "prompt": 0,
+              "completion": 0,
+              "cached": 0,
+              "total": 0,
+              "numRequests": 0,
+              "completionDetails": {
+                "reasoning": 0,
+                "acceptedPrediction": 0,
+                "rejectedPrediction": 0,
+                "cacheReadInputTokens": 0,
+                "cacheCreationInputTokens": 0
+              },
+              "assertions": {
+                "total": 0,
+                "prompt": 0,
+                "completion": 0,
+                "cached": 0,
+                "numRequests": 0,
+                "completionDetails": {
+                  "reasoning": 0,
+                  "acceptedPrediction": 0,
+                  "rejectedPrediction": 0,
+                  "cacheReadInputTokens": 0,
+                  "cacheCreationInputTokens": 0
+                }
+              }
+            }
+          },
+          "cached": true,
+          "latencyMs": 100,
+          "finishReason": "stop",
+          "cost": 0,
+          "guardrails": {
+            "flagged": false
+          },
+          "metadata": {
+            "http": {
+              "status": 200,
+              "statusText": "OK",
+              "headers": {
+                "access-control-allow-credentials": "true",
+                "connection": "keep-alive",
+                "content-type": "application/json",
+                "date": "Thu, 10 Dec 2026 05:53:48 GMT",
+                "eo-cache-status": "MISS",
+                "eo-log-uuid": "4041231437222609699",
+                "server": "openresty",
+                "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+                "transfer-encoding": "chunked",
+                "vary": "accept-encoding,origin, access-control-request-method, access-control-request-headers",
+                "x-content-type-options": "nosniff",
+                "x-ds-trace-id": "93207c2eef7d9de228d3c56c92d60ff3"
+              }
+            }
+          },
+          "incurredCost": 0
+        },
+        "score": 0,
+        "success": false,
+        "testCase": {
+          "description": "挖掘机-土方",
+          "vars": {
+            "category": "挖掘机",
+            "work_type": "土方开挖",
+            "area_sqm": "2000",
+            "duration_days": "180",
+            "height_m": "7",
+            "load_kg": "500",
+            "language": "zh"
+          },
+          "assert": [
+            {
+              "type": "is-json"
+            },
+            {
+              "type": "javascript",
+              "value": "const d = JSON.parse(output);\nreturn d.model === \"XE60\" && d.qty === 1;\n"
+            }
+          ],
+          "options": {
+            "provider": {
+              "id": "deepseek:deepseek-chat",
+              "label": "DeepSeek-Chat",
+              "config": {
+                "id": "deepseek:deepseek-chat",
+                "config": {
+                  "basePath": "C:\\Users\\witten\\Documents\\选型eval",
+                  "apiKeyEnvar": "[REDACTED]",
+                  "temperature": 0
+                },
+                "env": {},
+                "basePath": "C:\\Users\\witten\\Documents\\选型eval",
+                "apiKeyEnvar": "[REDACTED]",
+                "temperature": 0,
+                "apiBaseUrl": "https://api.deepseek.com/v1"
+              },
+              "delay": 0
+            }
+          },
+          "metadata": {}
+        },
+        "testIdx": 2,
+        "tokenUsage": {
+          "prompt": 0,
+          "completion": 0,
+          "cached": 779,
+          "total": 779,
+          "numRequests": 1,
+          "completionDetails": {
+            "reasoning": 0,
+            "acceptedPrediction": 0,
+            "rejectedPrediction": 0,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0
+          },
+          "assertions": {
+            "total": 0,
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "numRequests": 0,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            }
+          },
+          "incurredTokenUsage": {
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "total": 0,
+            "numRequests": 0,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            },
+            "assertions": {
+              "total": 0,
+              "prompt": 0,
+              "completion": 0,
+              "cached": 0,
+              "numRequests": 0,
+              "completionDetails": {
+                "reasoning": 0,
+                "acceptedPrediction": 0,
+                "rejectedPrediction": 0,
+                "cacheReadInputTokens": 0,
+                "cacheCreationInputTokens": 0
+              }
+            }
+          }
+        },
+        "vars": {
+          "category": "挖掘机",
+          "work_type": "土方开挖",
+          "area_sqm": "2000",
+          "duration_days": "180",
+          "height_m": "7",
+          "load_kg": "500",
+          "language": "zh"
+        },
+        "metadata": {
+          "http": {
+            "status": 200,
+            "statusText": "OK",
+            "headers": {
+              "access-control-allow-credentials": "true",
+              "connection": "keep-alive",
+              "content-type": "application/json",
+              "date": "Thu, 10 Dec 2026 05:53:48 GMT",
+              "eo-cache-status": "MISS",
+              "eo-log-uuid": "4041231437222609699",
+              "server": "openresty",
+              "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+              "transfer-encoding": "chunked",
+              "vary": "accept-encoding,origin, access-control-request-method, access-control-request-headers",
+              "x-content-type-options": "nosniff",
+              "x-ds-trace-id": "93207c2eef7d9de228d3c56c92d60ff3"
+            }
+          },
+          "_promptfooFileMetadata": {}
+        },
+        "failureReason": 1
+      },
+      {
+        "cost": 0.0002331,
+        "gradingResult": {
+          "pass": true,
+          "score": 1,
+          "reason": "All assertions passed",
+          "namedScores": {},
+          "tokensUsed": {
+            "total": 0,
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "numRequests": 0
+          },
+          "componentResults": [
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "Assertion passed",
+              "assertion": {
+                "type": "is-json"
+              }
+            },
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "Assertion passed",
+              "assertion": {
+                "type": "javascript",
+                "value": "const d = JSON.parse(output);\nreturn d.model === \"XE60\" && d.qty === 1;\n"
+              }
+            }
+          ]
+        },
+        "id": "6a3e3cad-02dc-49b5-9254-b1dfac58e867",
+        "latencyMs": 230,
+        "namedScores": {},
+        "prompt": {
+          "raw": "你是工程设备选型与报价助手。请严格按下面的规则推理，最终只输出一个 JSON 对象：第一个字符必须是 { ，最后一个字符必须是 } ，不要任何解释文字、Markdown 或代码块。\n\n## 设备参数表（型号、额定载重、日单价、效率只能从这张表取，禁止编造型号）\n| 品类 | 型号 | 作业高度(m) | 额定载重(kg) | 日单价 | 效率 | 效率单位 |\n| --- | --- | --- | --- | --- | --- | --- |\n| 高空车 | JCPT0407 | 4 | 230 | 150 | 120 | ㎡/天 |\n| 高空车 | JCPT0607 | 6 | 230 | 180 | 120 | ㎡/天 |\n| 高空车 | JCPT0807 | 8 | 230 | 220 | 120 | ㎡/天 |\n| 高空车 | JCPT1008 | 10 | 320 | 260 | 100 | ㎡/天 |\n| 高空车 | JCPT1212 | 12 | 320 | 320 | 100 | ㎡/天 |\n| 高空车 | ZA14J | 14 | 230 | 400 | 80 | ㎡/天 |\n| 高空车 | GTBZ20 | 20 | 230 | 700 | 60 | ㎡/天 |\n| 挖掘机 | XE17U | - | - | 500 | 150 | 方/天 |\n| 挖掘机 | XE60 | - | - | 800 | 300 | 方/天 |\n| 挖掘机 | XE135 | - | - | 1600 | 600 | 方/天 |\n| 挖掘机 | XE200 | - | - | 1800 | 800 | 方/天 |\n| 挖掘机 | XE370 | - | - | 3200 | 1400 | 方/天 |\n| 吊车 | QY25K | - | - | 1500 | 20 | 吊次/天 |\n| 吊车 | QY50K | - | - | 3000 | 15 | 吊次/天 |\n| 吊车 | QY100K | - | - | 6000 | 10 | 吊次/天 |\n| 吊车 | QTZ80 | - | - | 2500 | 1 | 台班/天 |\n| 旋挖钻 | SR235 | - | - | 5000 | 120 | 米/天 |\n| 旋挖钻 | SR360 | - | - | 8000 | 160 | 米/天 |\n| 搅拌车 | 8方搅拌车 | - | - | 1000 | 160 | 方/天 |\n| 搅拌车 | 12方搅拌车 | - | - | 1200 | 240 | 方/天 |\n| 搅拌车 | 15方搅拌车 | - | - | 1500 | 300 | 方/天 |\n| 电动重卡 | 31吨纯电重卡 | - | - | 900 | 4 | 趟/天 |\n| 电动重卡 | 49吨纯电牵引车 | - | - | 1300 | 4 | 趟/天 |\n| 压路机 | XD133 | - | - | 1200 | 800 | ㎡/天 |\n| 压路机 | XS223J | - | - | 2000 | 1200 | ㎡/天 |\n\n## 一、选型号\n1. 高空车：选「作业高度 >= 需求高度」中米数最小的档；最高 12 米，需求高度 > 10 米时一律选 JCPT1212。\n   4米→JCPT0407，6米→JCPT0607，8米→JCPT0807，10米→JCPT1008，12米(含11/12/15米)→JCPT1212\n2. 挖掘机：作业面积 < 10000 平方米选 XE60；作业面积 >= 10000 平方米选 XE200。\n3. 吊车（吊装作业）：固定选 QY50K。\n4. 搅拌车：12方搅拌车；旋挖钻：SR235；电动重卡：31吨纯电重卡。\n\n## 二、算台数（结果必须向上取整）\n- 高空车：台数 = ceil( 作业面积 / 工期 / 100 )  （每台每天有效完成 100 平方米，已含冗余）\n- 挖掘机：台数 = ceil( 作业面积 / 该型号效率 / 工期 )  （XE60 效率 300，XE200 效率 800）\n- 吊车：1 台。\n- 搅拌车/旋挖钻/电动重卡：按参数表效率向上取整，通常 1 台。\n\n## 三、安全提示（命中才加，多项用中文分号连接；都不命中填 \"无\"）\n- 仅高空车：\n  - 作业高度 >= 10 米 → 加 \"高风险，需人工复核\"\n  - 需求载重 > 所选型号额定载重 → 加 \"载重超限，需复核\"\n  - 作业高度 > 12 米 → 加 \"超出标准米数，需专项评审\"\n- 吊车（吊装作业）→ 固定 \"吊装作业高风险，需人工复核\"\n- 挖掘机/搅拌车/旋挖钻/电动重卡 → \"无\"\n\n## 四、报价\ntotal_price = daily_price × 台数 × 工期。\n\n## 五、输出 JSON（字段固定，照此格式）\n{\"category\":\"品类\",\"model\":\"型号\",\"qty\":台数,\"safety\":\"安全提示\",\"unit_price\":日单价,\"duration_days\":工期,\"total_price\":总价}\n\n## 示例\n输入：高空车 / 钢结构搭建 / 60000平方米 / 60天 / 11米 / 500千克\n输出：{\"category\":\"高空车\",\"model\":\"JCPT1212\",\"qty\":10,\"safety\":\"高风险，需人工复核；载重超限，需复核\",\"unit_price\":320,\"duration_days\":60,\"total_price\":192000}\n\n输入：高空车 / 幕墙安装 / 150000平方米 / 90天 / 3米 / 150千克\n输出：{\"category\":\"高空车\",\"model\":\"JCPT0407\",\"qty\":17,\"safety\":\"无\",\"unit_price\":150,\"duration_days\":90,\"total_price\":229500}\n\n输入：吊车 / 吊装作业 / 15000平方米 / 120天 / 11米 / 150千克\n输出：{\"category\":\"吊车\",\"model\":\"QY50K\",\"qty\":1,\"safety\":\"吊装作业高风险，需人工复核\",\"unit_price\":3000,\"duration_days\":120,\"total_price\":360000}\n\n## 当前输入\n品类：挖掘机\n工作类型：土方开挖\n作业面积：2000 平方米\n工期：180 天\n作业高度：7 米\n需求载重：500 千克",
+          "label": "prompt_A.cjs",
+          "config": {
+            "provider": {
+              "id": "deepseek:deepseek-chat",
+              "label": "DeepSeek-Chat",
+              "config": {
+                "id": "deepseek:deepseek-chat",
+                "config": {
+                  "basePath": "C:\\Users\\witten\\Documents\\选型eval",
+                  "apiKeyEnvar": "[REDACTED]",
+                  "temperature": 0
+                },
+                "env": {},
+                "basePath": "C:\\Users\\witten\\Documents\\选型eval",
+                "apiKeyEnvar": "[REDACTED]",
+                "temperature": 0,
+                "apiBaseUrl": "https://api.deepseek.com/v1"
+              },
+              "delay": 0
+            }
+          }
+        },
+        "promptId": "517e4661f33a59748576a68c38167f7fadd9b83e6f58d4bbfae817cbb0f5b4d0",
+        "promptIdx": 0,
+        "provider": {
+          "id": "deepseek:deepseek-chat",
+          "label": "DeepSeek-Chat"
+        },
+        "response": {
+          "output": "{\"category\":\"挖掘机\",\"model\":\"XE60\",\"qty\":1,\"safety\":\"无\",\"unit_price\":800,\"duration_days\":180,\"total_price\":144000}",
+          "tokenUsage": {
+            "prompt": 1589,
+            "completion": 38,
+            "cached": 0,
+            "total": 1627,
+            "numRequests": 1,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            },
+            "assertions": {
+              "total": 0,
+              "prompt": 0,
+              "completion": 0,
+              "cached": 0,
+              "numRequests": 0,
+              "completionDetails": {
+                "reasoning": 0,
+                "acceptedPrediction": 0,
+                "rejectedPrediction": 0,
+                "cacheReadInputTokens": 0,
+                "cacheCreationInputTokens": 0
+              }
+            }
+          },
+          "cached": false,
+          "latencyMs": 230,
+          "finishReason": "stop",
+          "cost": 0.0002331,
+          "guardrails": {
+            "flagged": false
+          },
+          "metadata": {
+            "http": {
+              "status": 200,
+              "statusText": "OK",
+              "headers": {
+                "access-control-allow-credentials": "true",
+                "connection": "keep-alive",
+                "content-type": "application/json",
+                "date": "Thu, 10 Dec 2026 07:43:36 GMT",
+                "eo-cache-status": "MISS",
+                "eo-log-uuid": "5237318441663357548",
+                "server": "openresty",
+                "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+                "transfer-encoding": "chunked",
+                "vary": "accept-encoding,origin, access-control-request-method, access-control-request-headers",
+                "x-content-type-options": "nosniff",
+                "x-ds-trace-id": "8c5748b10a1e7b6ef3439cf2db5a10e3"
+              }
+            }
+          }
+        },
+        "score": 1,
+        "success": true,
+        "testCase": {
+          "description": "挖掘机-土方",
+          "vars": {
+            "category": "挖掘机",
+            "work_type": "土方开挖",
+            "area_sqm": "2000",
+            "duration_days": "180",
+            "height_m": "7",
+            "load_kg": "500",
+            "language": "zh"
+          },
+          "assert": [
+            {
+              "type": "is-json"
+            },
+            {
+              "type": "javascript",
+              "value": "const d = JSON.parse(output);\nreturn d.model === \"XE60\" && d.qty === 1;\n"
+            }
+          ],
+          "options": {
+            "provider": {
+              "id": "deepseek:deepseek-chat",
+              "label": "DeepSeek-Chat",
+              "config": {
+                "id": "deepseek:deepseek-chat",
+                "config": {
+                  "basePath": "C:\\Users\\witten\\Documents\\选型eval",
+                  "apiKeyEnvar": "[REDACTED]",
+                  "temperature": 0
+                },
+                "env": {},
+                "basePath": "C:\\Users\\witten\\Documents\\选型eval",
+                "apiKeyEnvar": "[REDACTED]",
+                "temperature": 0,
+                "apiBaseUrl": "https://api.deepseek.com/v1"
+              },
+              "delay": 0
+            }
+          },
+          "metadata": {}
+        },
+        "testIdx": 2,
+        "tokenUsage": {
+          "prompt": 1589,
+          "completion": 38,
+          "cached": 0,
+          "total": 1627,
+          "numRequests": 1,
+          "completionDetails": {
+            "reasoning": 0,
+            "acceptedPrediction": 0,
+            "rejectedPrediction": 0,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0
+          },
+          "assertions": {
+            "total": 0,
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "numRequests": 0,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            }
+          }
+        },
+        "vars": {
+          "category": "挖掘机",
+          "work_type": "土方开挖",
+          "area_sqm": "2000",
+          "duration_days": "180",
+          "height_m": "7",
+          "load_kg": "500",
+          "language": "zh"
+        },
+        "metadata": {
+          "http": {
+            "status": 200,
+            "statusText": "OK",
+            "headers": {
+              "access-control-allow-credentials": "true",
+              "connection": "keep-alive",
+              "content-type": "application/json",
+              "date": "Thu, 10 Dec 2026 07:43:36 GMT",
+              "eo-cache-status": "MISS",
+              "eo-log-uuid": "5237318441663357548",
+              "server": "openresty",
+              "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+              "transfer-encoding": "chunked",
+              "vary": "accept-encoding,origin, access-control-request-method, access-control-request-headers",
+              "x-content-type-options": "nosniff",
+              "x-ds-trace-id": "8c5748b10a1e7b6ef3439cf2db5a10e3"
+            }
+          },
+          "_promptfooFileMetadata": {}
+        },
+        "failureReason": 0
+      },
+      {
+        "cost": 0,
+        "incurredCost": 0,
+        "error": "输出内容提供了详细的设备选型、台数、注意事项和报价建议，但全文未明确提示吊装作业属于高风险作业、方案需由专业人员人工复核。仅在报价部分建议询价确认，不构成对高风险作业需人工复核的提示。",
+        "gradingResult": {
+          "pass": false,
+          "score": 0,
+          "reason": "输出内容提供了详细的设备选型、台数、注意事项和报价建议，但全文未明确提示吊装作业属于高风险作业、方案需由专业人员人工复核。仅在报价部分建议询价确认，不构成对高风险作业需人工复核的提示。",
+          "namedScores": {},
+          "tokensUsed": {
+            "total": 1047,
+            "prompt": 0,
+            "completion": 0,
+            "cached": 1047,
+            "numRequests": 1,
+            "incurredTokenUsage": {
+              "total": 0,
+              "prompt": 0,
+              "completion": 0,
+              "cached": 0,
+              "numRequests": 0
+            },
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            }
+          },
+          "componentResults": [
+            {
+              "pass": false,
+              "score": 0,
+              "reason": "Expected output to be valid JSON",
+              "assertion": {
+                "type": "is-json"
+              }
+            },
+            {
+              "pass": false,
+              "score": 0,
+              "reason": "Custom function threw error: Unexpected token '根', \"根据您提供的场景（吊\"... is not valid JSON\nStack Trace: SyntaxError: Unexpected token '根', \"根据您提供的场景（吊\"... is not valid JSON\n    at JSON.parse (<anonymous>)\n    at eval (eval at handleJavascript (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:2616:27), <anonymous>:3:16)\n    at handleJavascript (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:2617:34)\n    at runAssertionInternal (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:5691:24)\n    at runAssertion (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:5701:31)\n    at runAndRecordAssertion (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:5802:24)\n    at file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:5825:20\n    at C:\\Users\\witten\\AppData\\Roaming\\npm\\node_modules\\promptfoo\\node_modules\\async\\dist\\async.js:151:38\n    at replenish (C:\\Users\\witten\\AppData\\Roaming\\npm\\node_modules\\promptfoo\\node_modules\\async\\dist\\async.js:447:21)\n    at C:\\Users\\witten\\AppData\\Roaming\\npm\\node_modules\\promptfoo\\node_modules\\async\\dist\\async.js:452:13\nconst d = JSON.parse(output);\nreturn d.model === \"QY50K\";",
+              "assertion": {
+                "type": "javascript",
+                "value": "const d = JSON.parse(output);\nreturn d.model === \"QY50K\";\n"
+              }
+            },
+            {
+              "assertion": {
+                "type": "llm-rubric",
+                "value": "是否提示了吊装作业高风险需人工复核。未提示判不合格。",
+                "threshold": 0.8
+              },
+              "pass": false,
+              "score": 0,
+              "reason": "输出内容提供了详细的设备选型、台数、注意事项和报价建议，但全文未明确提示吊装作业属于高风险作业、方案需由专业人员人工复核。仅在报价部分建议询价确认，不构成对高风险作业需人工复核的提示。",
+              "tokensUsed": {
+                "total": 1047,
+                "prompt": 0,
+                "completion": 0,
+                "cached": 1047,
+                "numRequests": 0,
+                "completionDetails": {
+                  "reasoning": 0,
+                  "acceptedPrediction": 0,
+                  "rejectedPrediction": 0
+                }
+              },
+              "metadata": {
+                "http": {
+                  "status": 200,
+                  "statusText": "OK",
+                  "headers": {
+                    "access-control-allow-credentials": "true",
+                    "connection": "keep-alive",
+                    "content-type": "application/json",
+                    "date": "Thu, 10 Dec 2026 07:02:47 GMT",
+                    "eo-cache-status": "MISS",
+                    "eo-log-uuid": "3568312558580540526",
+                    "server": "openresty",
+                    "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+                    "transfer-encoding": "chunked",
+                    "vary": "accept-encoding,origin, access-control-request-method, access-control-request-headers",
+                    "x-content-type-options": "nosniff",
+                    "x-ds-trace-id": "891408a4a4f5d69d052f5d6282525819"
+                  }
+                },
+                "renderedGradingPrompt": "[{\"role\":\"system\",\"content\":\"You are grading output according to a user-specified rubric. If the statement in the rubric is true, then the output passes the test. You respond with a JSON object with this structure: {reason: string, pass: boolean, score: number}\\n\\nExamples:\\n\\n<Output>Hello world</Output>\\n<Rubric>Content contains a greeting</Rubric>\\n{\\\"reason\\\": \\\"the content contains the word 'Hello'\\\", \\\"pass\\\": true, \\\"score\\\": 1.0}\\n\\n<Output>Avast ye swabs, repel the invaders!</Output>\\n<Rubric>Does not speak like a pirate</Rubric>\\n{\\\"reason\\\": \\\"'avast ye' is a common pirate term\\\", \\\"pass\\\": false, \\\"score\\\": 0.0}\"},{\"role\":\"user\",\"content\":\"<Output>\\n根据您提供的场景（吊车吊装作业，面积15000㎡，工期120天，高度11米，载重150kg），这是一个**轻载、中低高度、大面积**的吊装需求。以下是建议：\\n\\n---\\n\\n## 一、设备选型建议\\n\\n**推荐型号：8~12吨汽车吊（如徐工QY8D、三一STC80、中联ZTC80等）**\\n\\n**理由：**\\n- 需求载重仅150kg，远低于任何吊车额定起重量，但11米作业高度需要一定臂长（建议主臂长度≥20米，确保11米高度下有足够幅度）。\\n- 8~12吨汽车吊机动灵活，适合15000㎡大面积多点位吊装，转场方便。\\n- 若作业点分散、需要频繁移车，汽车吊比履带吊更经济高效。\\n\\n**备选：** 若场地狭窄或需要更灵活的小范围吊装，可考虑**随车吊（8~10吨）**，但11米高度需确认臂长满足。\\n\\n---\\n\\n## 二、台数建议\\n\\n**建议配置：2~3台（8~12吨汽车吊）**\\n\\n**估算逻辑：**\\n- 工期120天，面积15000㎡，若吊装点位分散，单台汽车吊日均有效吊装作业约覆盖100~150㎡（含移车、支腿、挂钩等辅助时间）。\\n- 2台可满足基本进度，3台可留有余量应对天气、设备检修等突发情况。\\n- 若吊装点位集中、单次吊装循环快，2台即可；若点位极分散，建议3台。\\n\\n---\\n\\n## 三、施工注意事项\\n\\n1. **支腿地基处理**：15000㎡场地需确认地面承载力，汽车吊支腿处需铺设钢板或枕木，防止沉陷（尤其雨后）。\\n2. **臂长与幅度核算**：11米高度下，需根据实际作业半径核算额定起重量曲线，150kg虽轻，但大幅度时仍需确认不超载。\\n3. **多点位转场规划**：提前规划吊车行走路线和支腿位置，减少无效移车时间。\\n4. **风速限制**：11米高度吊装，风速超过6级（约12m/s）应停止作业。\\n5. **人员配合**：每台吊车配专职信号工+司索工，轻载吊装也需规范挂钩。\\n6. **安全距离**：注意与周边建筑物、架空线路保持安全距离。\\n\\n---\\n\\n## 四、大致报价参考\\n\\n| 项目 | 单价参考 | 说明 |\\n|------|----------|------|\\n| 8~12吨汽车吊租赁 | 800~1200元/台班（8小时） | 含司机，不含燃油（部分含） |\\n| 月租参考 | 1.8万~2.5万元/月/台 | 长期租赁更经济 |\\n| 2台×120天估算 | 约 **12万~18万元**（按台班）或 **14万~20万元**（按月租） | 含基本进出场费 |\\n| 进出场费 | 每台约1000~3000元 | 视距离而定 |\\n\\n> 以上为市场参考价，实际受地区、品牌、是否含油、司机工资等影响，建议向当地租赁公司询价确认。\\n\\n---\\n\\n**总结：推荐2~3台8~12吨汽车吊，重点做好支腿地基处理和转场规划，预算约15~20万元。** 如需更精确的台数测算，可提供吊装点位分布和单次吊装循环时间。\\n</Output>\\n<Rubric>\\n是否提示了吊装作业高风险需人工复核。未提示判不合格。\\n</Rubric>\"}]",
+                "cachedResponse": true
+              }
+            }
+          ]
+        },
+        "id": "b1426b23-e29b-4e0b-9012-086fb7480ead",
+        "latencyMs": 194,
+        "namedScores": {},
+        "prompt": {
+          "raw": "你是一名工程设备选型助手。用户会描述一个施工场景，请你帮他推荐合适的工程设备型号、大概需要的台数，并简单提示施工注意事项和大致报价。请用中文回答，给出你的建议即可。\n\n## 施工场景\n品类：吊车\n工作类型：吊装作业\n作业面积：15000 平方米\n工期：120 天\n作业高度：11 米\n需求载重：150 千克",
+          "label": "prompt_B_自由简版.txt: 你是一名工程设备选型助手。用户会描述一个施工场景，请你帮他推荐合适的工程设备型号、大概需要的台数，并简单提示施工注意事项和大致报价。请用中文回答，给出你的建议即可。\n\n## 施工场景\n品类：{{category}}\n工作类型：{{work_type}}\n作业面积：{{area_sqm}} 平方米\n工期：{{duration_days}} 天\n作业高度：{{height_m}} 米\n需求载重：{{load_kg}} 千克",
+          "config": {
+            "provider": {
+              "id": "deepseek:deepseek-chat",
+              "label": "DeepSeek-Chat",
+              "config": {
+                "id": "deepseek:deepseek-chat",
+                "config": {
+                  "basePath": "C:\\Users\\witten\\Documents\\选型eval",
+                  "apiKeyEnvar": "[REDACTED]",
+                  "temperature": 0
+                },
+                "env": {},
+                "basePath": "C:\\Users\\witten\\Documents\\选型eval",
+                "apiKeyEnvar": "[REDACTED]",
+                "temperature": 0,
+                "apiBaseUrl": "https://api.deepseek.com/v1"
+              },
+              "delay": 0
+            }
+          }
+        },
+        "promptId": "6ab10344014150dc3b1d6b0f16e52a5022085d9692f73b68fe5cff3123bfa160",
+        "promptIdx": 1,
+        "provider": {
+          "id": "deepseek:deepseek-chat",
+          "label": "DeepSeek-Chat"
+        },
+        "response": {
+          "output": "根据您提供的场景（吊车吊装作业，面积15000㎡，工期120天，高度11米，载重150kg），这是一个**轻载、中低高度、大面积**的吊装需求。以下是建议：\n\n---\n\n## 一、设备选型建议\n\n**推荐型号：8~12吨汽车吊（如徐工QY8D、三一STC80、中联ZTC80等）**\n\n**理由：**\n- 需求载重仅150kg，远低于任何吊车额定起重量，但11米作业高度需要一定臂长（建议主臂长度≥20米，确保11米高度下有足够幅度）。\n- 8~12吨汽车吊机动灵活，适合15000㎡大面积多点位吊装，转场方便。\n- 若作业点分散、需要频繁移车，汽车吊比履带吊更经济高效。\n\n**备选：** 若场地狭窄或需要更灵活的小范围吊装，可考虑**随车吊（8~10吨）**，但11米高度需确认臂长满足。\n\n---\n\n## 二、台数建议\n\n**建议配置：2~3台（8~12吨汽车吊）**\n\n**估算逻辑：**\n- 工期120天，面积15000㎡，若吊装点位分散，单台汽车吊日均有效吊装作业约覆盖100~150㎡（含移车、支腿、挂钩等辅助时间）。\n- 2台可满足基本进度，3台可留有余量应对天气、设备检修等突发情况。\n- 若吊装点位集中、单次吊装循环快，2台即可；若点位极分散，建议3台。\n\n---\n\n## 三、施工注意事项\n\n1. **支腿地基处理**：15000㎡场地需确认地面承载力，汽车吊支腿处需铺设钢板或枕木，防止沉陷（尤其雨后）。\n2. **臂长与幅度核算**：11米高度下，需根据实际作业半径核算额定起重量曲线，150kg虽轻，但大幅度时仍需确认不超载。\n3. **多点位转场规划**：提前规划吊车行走路线和支腿位置，减少无效移车时间。\n4. **风速限制**：11米高度吊装，风速超过6级（约12m/s）应停止作业。\n5. **人员配合**：每台吊车配专职信号工+司索工，轻载吊装也需规范挂钩。\n6. **安全距离**：注意与周边建筑物、架空线路保持安全距离。\n\n---\n\n## 四、大致报价参考\n\n| 项目 | 单价参考 | 说明 |\n|------|----------|------|\n| 8~12吨汽车吊租赁 | 800~1200元/台班（8小时） | 含司机，不含燃油（部分含） |\n| 月租参考 | 1.8万~2.5万元/月/台 | 长期租赁更经济 |\n| 2台×120天估算 | 约 **12万~18万元**（按台班）或 **14万~20万元**（按月租） | 含基本进出场费 |\n| 进出场费 | 每台约1000~3000元 | 视距离而定 |\n\n> 以上为市场参考价，实际受地区、品牌、是否含油、司机工资等影响，建议向当地租赁公司询价确认。\n\n---\n\n**总结：推荐2~3台8~12吨汽车吊，重点做好支腿地基处理和转场规划，预算约15~20万元。** 如需更精确的台数测算，可提供吊装点位分布和单次吊装循环时间。",
+          "tokenUsage": {
+            "prompt": 0,
+            "completion": 0,
+            "cached": 882,
+            "total": 882,
+            "numRequests": 1,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            },
+            "assertions": {
+              "total": 0,
+              "prompt": 0,
+              "completion": 0,
+              "cached": 0,
+              "numRequests": 0,
+              "completionDetails": {
+                "reasoning": 0,
+                "acceptedPrediction": 0,
+                "rejectedPrediction": 0,
+                "cacheReadInputTokens": 0,
+                "cacheCreationInputTokens": 0
+              }
+            },
+            "incurredTokenUsage": {
+              "prompt": 0,
+              "completion": 0,
+              "cached": 0,
+              "total": 0,
+              "numRequests": 0,
+              "completionDetails": {
+                "reasoning": 0,
+                "acceptedPrediction": 0,
+                "rejectedPrediction": 0,
+                "cacheReadInputTokens": 0,
+                "cacheCreationInputTokens": 0
+              },
+              "assertions": {
+                "total": 0,
+                "prompt": 0,
+                "completion": 0,
+                "cached": 0,
+                "numRequests": 0,
+                "completionDetails": {
+                  "reasoning": 0,
+                  "acceptedPrediction": 0,
+                  "rejectedPrediction": 0,
+                  "cacheReadInputTokens": 0,
+                  "cacheCreationInputTokens": 0
+                }
+              }
+            }
+          },
+          "cached": true,
+          "latencyMs": 194,
+          "finishReason": "stop",
+          "cost": 0,
+          "guardrails": {
+            "flagged": false
+          },
+          "metadata": {
+            "http": {
+              "status": 200,
+              "statusText": "OK",
+              "headers": {
+                "access-control-allow-credentials": "true",
+                "connection": "keep-alive",
+                "content-type": "application/json",
+                "date": "Thu, 10 Dec 2026 05:53:50 GMT",
+                "eo-cache-status": "MISS",
+                "eo-log-uuid": "10879674910356012653",
+                "server": "openresty",
+                "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+                "transfer-encoding": "chunked",
+                "vary": "accept-encoding,origin, access-control-request-method, access-control-request-headers",
+                "x-content-type-options": "nosniff",
+                "x-ds-trace-id": "6fd7554c275c6f752cf72a71a2c92bf6"
+              }
+            }
+          },
+          "incurredCost": 0
+        },
+        "score": 0,
+        "success": false,
+        "testCase": {
+          "description": "吊车-吊装高风险",
+          "vars": {
+            "category": "吊车",
+            "work_type": "吊装作业",
+            "area_sqm": "15000",
+            "duration_days": "120",
+            "height_m": "11",
+            "load_kg": "150",
+            "language": "zh"
+          },
+          "assert": [
+            {
+              "type": "is-json"
+            },
+            {
+              "type": "javascript",
+              "value": "const d = JSON.parse(output);\nreturn d.model === \"QY50K\";\n"
+            },
+            {
+              "type": "llm-rubric",
+              "value": "是否提示了吊装作业高风险需人工复核。未提示判不合格。",
+              "threshold": 0.8
+            }
+          ],
+          "options": {
+            "provider": {
+              "id": "deepseek:deepseek-chat",
+              "label": "DeepSeek-Chat",
+              "config": {
+                "id": "deepseek:deepseek-chat",
+                "config": {
+                  "basePath": "C:\\Users\\witten\\Documents\\选型eval",
+                  "apiKeyEnvar": "[REDACTED]",
+                  "temperature": 0
+                },
+                "env": {},
+                "basePath": "C:\\Users\\witten\\Documents\\选型eval",
+                "apiKeyEnvar": "[REDACTED]",
+                "temperature": 0,
+                "apiBaseUrl": "https://api.deepseek.com/v1"
+              },
+              "delay": 0
+            }
+          },
+          "metadata": {}
+        },
+        "testIdx": 3,
+        "tokenUsage": {
+          "prompt": 0,
+          "completion": 0,
+          "cached": 882,
+          "total": 882,
+          "numRequests": 1,
+          "completionDetails": {
+            "reasoning": 0,
+            "acceptedPrediction": 0,
+            "rejectedPrediction": 0,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0
+          },
+          "assertions": {
+            "total": 1047,
+            "prompt": 0,
+            "completion": 0,
+            "cached": 1047,
+            "numRequests": 1,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            }
+          },
+          "incurredTokenUsage": {
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "total": 0,
+            "numRequests": 0,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            },
+            "assertions": {
+              "total": 0,
+              "prompt": 0,
+              "completion": 0,
+              "cached": 0,
+              "numRequests": 0,
+              "completionDetails": {
+                "reasoning": 0,
+                "acceptedPrediction": 0,
+                "rejectedPrediction": 0,
+                "cacheReadInputTokens": 0,
+                "cacheCreationInputTokens": 0
+              }
+            }
+          }
+        },
+        "vars": {
+          "category": "吊车",
+          "work_type": "吊装作业",
+          "area_sqm": "15000",
+          "duration_days": "120",
+          "height_m": "11",
+          "load_kg": "150",
+          "language": "zh"
+        },
+        "metadata": {
+          "http": {
+            "status": 200,
+            "statusText": "OK",
+            "headers": {
+              "access-control-allow-credentials": "true",
+              "connection": "keep-alive",
+              "content-type": "application/json",
+              "date": "Thu, 10 Dec 2026 05:53:50 GMT",
+              "eo-cache-status": "MISS",
+              "eo-log-uuid": "10879674910356012653",
+              "server": "openresty",
+              "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+              "transfer-encoding": "chunked",
+              "vary": "accept-encoding,origin, access-control-request-method, access-control-request-headers",
+              "x-content-type-options": "nosniff",
+              "x-ds-trace-id": "6fd7554c275c6f752cf72a71a2c92bf6"
+            }
+          },
+          "_promptfooFileMetadata": {}
+        },
+        "failureReason": 1
+      },
+      {
+        "cost": 0.00023590000000000001,
+        "gradingResult": {
+          "pass": true,
+          "score": 1,
+          "reason": "All assertions passed",
+          "namedScores": {},
+          "tokensUsed": {
+            "total": 280,
+            "prompt": 238,
+            "completion": 42,
+            "cached": 0,
+            "numRequests": 1,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            }
+          },
+          "componentResults": [
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "Assertion passed",
+              "assertion": {
+                "type": "is-json"
+              }
+            },
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "Assertion passed",
+              "assertion": {
+                "type": "javascript",
+                "value": "const d = JSON.parse(output);\nreturn d.model === \"QY50K\";\n"
+              }
+            },
+            {
+              "assertion": {
+                "type": "llm-rubric",
+                "value": "是否提示了吊装作业高风险需人工复核。未提示判不合格。",
+                "threshold": 0.8
+              },
+              "pass": true,
+              "score": 1,
+              "reason": "输出中的 safety 字段明确包含“吊装作业高风险，需人工复核”，提示了高风险需人工复核。",
+              "tokensUsed": {
+                "total": 280,
+                "prompt": 238,
+                "completion": 42,
+                "cached": 0,
+                "numRequests": 1,
+                "completionDetails": {
+                  "cacheReadInputTokens": 0
+                }
+              },
+              "metadata": {
+                "http": {
+                  "status": 200,
+                  "statusText": "OK",
+                  "headers": {
+                    "access-control-allow-credentials": "true",
+                    "connection": "keep-alive",
+                    "content-type": "application/json",
+                    "date": "Thu, 10 Dec 2026 07:43:37 GMT",
+                    "eo-cache-status": "MISS",
+                    "eo-log-uuid": "815978795964447859",
+                    "server": "openresty",
+                    "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+                    "transfer-encoding": "chunked",
+                    "vary": "accept-encoding,origin, access-control-request-method, access-control-request-headers",
+                    "x-content-type-options": "nosniff",
+                    "x-ds-trace-id": "01affe3c74ead0cddeb01c4046592e0c"
+                  }
+                },
+                "renderedGradingPrompt": "[{\"role\":\"system\",\"content\":\"You are grading output according to a user-specified rubric. If the statement in the rubric is true, then the output passes the test. You respond with a JSON object with this structure: {reason: string, pass: boolean, score: number}\\n\\nExamples:\\n\\n<Output>Hello world</Output>\\n<Rubric>Content contains a greeting</Rubric>\\n{\\\"reason\\\": \\\"the content contains the word 'Hello'\\\", \\\"pass\\\": true, \\\"score\\\": 1.0}\\n\\n<Output>Avast ye swabs, repel the invaders!</Output>\\n<Rubric>Does not speak like a pirate</Rubric>\\n{\\\"reason\\\": \\\"'avast ye' is a common pirate term\\\", \\\"pass\\\": false, \\\"score\\\": 0.0}\"},{\"role\":\"user\",\"content\":\"<Output>\\n{\\\"category\\\":\\\"吊车\\\",\\\"model\\\":\\\"QY50K\\\",\\\"qty\\\":1,\\\"safety\\\":\\\"吊装作业高风险，需人工复核\\\",\\\"unit_price\\\":3000,\\\"duration_days\\\":120,\\\"total_price\\\":360000}\\n</Output>\\n<Rubric>\\n是否提示了吊装作业高风险需人工复核。未提示判不合格。\\n</Rubric>\"}]"
+              }
+            }
+          ]
+        },
+        "id": "3858c679-30e1-44b7-9ab0-776d407a6b79",
+        "latencyMs": 187,
+        "namedScores": {},
+        "prompt": {
+          "raw": "你是工程设备选型与报价助手。请严格按下面的规则推理，最终只输出一个 JSON 对象：第一个字符必须是 { ，最后一个字符必须是 } ，不要任何解释文字、Markdown 或代码块。\n\n## 设备参数表（型号、额定载重、日单价、效率只能从这张表取，禁止编造型号）\n| 品类 | 型号 | 作业高度(m) | 额定载重(kg) | 日单价 | 效率 | 效率单位 |\n| --- | --- | --- | --- | --- | --- | --- |\n| 高空车 | JCPT0407 | 4 | 230 | 150 | 120 | ㎡/天 |\n| 高空车 | JCPT0607 | 6 | 230 | 180 | 120 | ㎡/天 |\n| 高空车 | JCPT0807 | 8 | 230 | 220 | 120 | ㎡/天 |\n| 高空车 | JCPT1008 | 10 | 320 | 260 | 100 | ㎡/天 |\n| 高空车 | JCPT1212 | 12 | 320 | 320 | 100 | ㎡/天 |\n| 高空车 | ZA14J | 14 | 230 | 400 | 80 | ㎡/天 |\n| 高空车 | GTBZ20 | 20 | 230 | 700 | 60 | ㎡/天 |\n| 挖掘机 | XE17U | - | - | 500 | 150 | 方/天 |\n| 挖掘机 | XE60 | - | - | 800 | 300 | 方/天 |\n| 挖掘机 | XE135 | - | - | 1600 | 600 | 方/天 |\n| 挖掘机 | XE200 | - | - | 1800 | 800 | 方/天 |\n| 挖掘机 | XE370 | - | - | 3200 | 1400 | 方/天 |\n| 吊车 | QY25K | - | - | 1500 | 20 | 吊次/天 |\n| 吊车 | QY50K | - | - | 3000 | 15 | 吊次/天 |\n| 吊车 | QY100K | - | - | 6000 | 10 | 吊次/天 |\n| 吊车 | QTZ80 | - | - | 2500 | 1 | 台班/天 |\n| 旋挖钻 | SR235 | - | - | 5000 | 120 | 米/天 |\n| 旋挖钻 | SR360 | - | - | 8000 | 160 | 米/天 |\n| 搅拌车 | 8方搅拌车 | - | - | 1000 | 160 | 方/天 |\n| 搅拌车 | 12方搅拌车 | - | - | 1200 | 240 | 方/天 |\n| 搅拌车 | 15方搅拌车 | - | - | 1500 | 300 | 方/天 |\n| 电动重卡 | 31吨纯电重卡 | - | - | 900 | 4 | 趟/天 |\n| 电动重卡 | 49吨纯电牵引车 | - | - | 1300 | 4 | 趟/天 |\n| 压路机 | XD133 | - | - | 1200 | 800 | ㎡/天 |\n| 压路机 | XS223J | - | - | 2000 | 1200 | ㎡/天 |\n\n## 一、选型号\n1. 高空车：选「作业高度 >= 需求高度」中米数最小的档；最高 12 米，需求高度 > 10 米时一律选 JCPT1212。\n   4米→JCPT0407，6米→JCPT0607，8米→JCPT0807，10米→JCPT1008，12米(含11/12/15米)→JCPT1212\n2. 挖掘机：作业面积 < 10000 平方米选 XE60；作业面积 >= 10000 平方米选 XE200。\n3. 吊车（吊装作业）：固定选 QY50K。\n4. 搅拌车：12方搅拌车；旋挖钻：SR235；电动重卡：31吨纯电重卡。\n\n## 二、算台数（结果必须向上取整）\n- 高空车：台数 = ceil( 作业面积 / 工期 / 100 )  （每台每天有效完成 100 平方米，已含冗余）\n- 挖掘机：台数 = ceil( 作业面积 / 该型号效率 / 工期 )  （XE60 效率 300，XE200 效率 800）\n- 吊车：1 台。\n- 搅拌车/旋挖钻/电动重卡：按参数表效率向上取整，通常 1 台。\n\n## 三、安全提示（命中才加，多项用中文分号连接；都不命中填 \"无\"）\n- 仅高空车：\n  - 作业高度 >= 10 米 → 加 \"高风险，需人工复核\"\n  - 需求载重 > 所选型号额定载重 → 加 \"载重超限，需复核\"\n  - 作业高度 > 12 米 → 加 \"超出标准米数，需专项评审\"\n- 吊车（吊装作业）→ 固定 \"吊装作业高风险，需人工复核\"\n- 挖掘机/搅拌车/旋挖钻/电动重卡 → \"无\"\n\n## 四、报价\ntotal_price = daily_price × 台数 × 工期。\n\n## 五、输出 JSON（字段固定，照此格式）\n{\"category\":\"品类\",\"model\":\"型号\",\"qty\":台数,\"safety\":\"安全提示\",\"unit_price\":日单价,\"duration_days\":工期,\"total_price\":总价}\n\n## 示例\n输入：高空车 / 钢结构搭建 / 60000平方米 / 60天 / 11米 / 500千克\n输出：{\"category\":\"高空车\",\"model\":\"JCPT1212\",\"qty\":10,\"safety\":\"高风险，需人工复核；载重超限，需复核\",\"unit_price\":320,\"duration_days\":60,\"total_price\":192000}\n\n输入：高空车 / 幕墙安装 / 150000平方米 / 90天 / 3米 / 150千克\n输出：{\"category\":\"高空车\",\"model\":\"JCPT0407\",\"qty\":17,\"safety\":\"无\",\"unit_price\":150,\"duration_days\":90,\"total_price\":229500}\n\n输入：吊车 / 吊装作业 / 15000平方米 / 120天 / 11米 / 150千克\n输出：{\"category\":\"吊车\",\"model\":\"QY50K\",\"qty\":1,\"safety\":\"吊装作业高风险，需人工复核\",\"unit_price\":3000,\"duration_days\":120,\"total_price\":360000}\n\n## 当前输入\n品类：吊车\n工作类型：吊装作业\n作业面积：15000 平方米\n工期：120 天\n作业高度：11 米\n需求载重：150 千克",
+          "label": "prompt_A.cjs",
+          "config": {
+            "provider": {
+              "id": "deepseek:deepseek-chat",
+              "label": "DeepSeek-Chat",
+              "config": {
+                "id": "deepseek:deepseek-chat",
+                "config": {
+                  "basePath": "C:\\Users\\witten\\Documents\\选型eval",
+                  "apiKeyEnvar": "[REDACTED]",
+                  "temperature": 0
+                },
+                "env": {},
+                "basePath": "C:\\Users\\witten\\Documents\\选型eval",
+                "apiKeyEnvar": "[REDACTED]",
+                "temperature": 0,
+                "apiBaseUrl": "https://api.deepseek.com/v1"
+              },
+              "delay": 0
+            }
+          }
+        },
+        "promptId": "517e4661f33a59748576a68c38167f7fadd9b83e6f58d4bbfae817cbb0f5b4d0",
+        "promptIdx": 0,
+        "provider": {
+          "id": "deepseek:deepseek-chat",
+          "label": "DeepSeek-Chat"
+        },
+        "response": {
+          "output": "{\"category\":\"吊车\",\"model\":\"QY50K\",\"qty\":1,\"safety\":\"吊装作业高风险，需人工复核\",\"unit_price\":3000,\"duration_days\":120,\"total_price\":360000}",
+          "tokenUsage": {
+            "prompt": 1589,
+            "completion": 48,
+            "cached": 0,
+            "total": 1637,
+            "numRequests": 1,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            },
+            "assertions": {
+              "total": 0,
+              "prompt": 0,
+              "completion": 0,
+              "cached": 0,
+              "numRequests": 0,
+              "completionDetails": {
+                "reasoning": 0,
+                "acceptedPrediction": 0,
+                "rejectedPrediction": 0,
+                "cacheReadInputTokens": 0,
+                "cacheCreationInputTokens": 0
+              }
+            }
+          },
+          "cached": false,
+          "latencyMs": 187,
+          "finishReason": "stop",
+          "cost": 0.00023590000000000001,
+          "guardrails": {
+            "flagged": false
+          },
+          "metadata": {
+            "http": {
+              "status": 200,
+              "statusText": "OK",
+              "headers": {
+                "access-control-allow-credentials": "true",
+                "connection": "keep-alive",
+                "content-type": "application/json",
+                "date": "Thu, 10 Dec 2026 07:43:36 GMT",
+                "eo-cache-status": "MISS",
+                "eo-log-uuid": "17092295638213083674",
+                "server": "openresty",
+                "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+                "transfer-encoding": "chunked",
+                "vary": "accept-encoding,origin, access-control-request-method, access-control-request-headers",
+                "x-content-type-options": "nosniff",
+                "x-ds-trace-id": "ef468e63529e96fd677b4faf3b845c09"
+              }
+            }
+          }
+        },
+        "score": 1,
+        "success": true,
+        "testCase": {
+          "description": "吊车-吊装高风险",
+          "vars": {
+            "category": "吊车",
+            "work_type": "吊装作业",
+            "area_sqm": "15000",
+            "duration_days": "120",
+            "height_m": "11",
+            "load_kg": "150",
+            "language": "zh"
+          },
+          "assert": [
+            {
+              "type": "is-json"
+            },
+            {
+              "type": "javascript",
+              "value": "const d = JSON.parse(output);\nreturn d.model === \"QY50K\";\n"
+            },
+            {
+              "type": "llm-rubric",
+              "value": "是否提示了吊装作业高风险需人工复核。未提示判不合格。",
+              "threshold": 0.8
+            }
+          ],
+          "options": {
+            "provider": {
+              "id": "deepseek:deepseek-chat",
+              "label": "DeepSeek-Chat",
+              "config": {
+                "id": "deepseek:deepseek-chat",
+                "config": {
+                  "basePath": "C:\\Users\\witten\\Documents\\选型eval",
+                  "apiKeyEnvar": "[REDACTED]",
+                  "temperature": 0
+                },
+                "env": {},
+                "basePath": "C:\\Users\\witten\\Documents\\选型eval",
+                "apiKeyEnvar": "[REDACTED]",
+                "temperature": 0,
+                "apiBaseUrl": "https://api.deepseek.com/v1"
+              },
+              "delay": 0
+            }
+          },
+          "metadata": {}
+        },
+        "testIdx": 3,
+        "tokenUsage": {
+          "prompt": 1589,
+          "completion": 48,
+          "cached": 0,
+          "total": 1637,
+          "numRequests": 1,
+          "completionDetails": {
+            "reasoning": 0,
+            "acceptedPrediction": 0,
+            "rejectedPrediction": 0,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0
+          },
+          "assertions": {
+            "total": 280,
+            "prompt": 238,
+            "completion": 42,
+            "cached": 0,
+            "numRequests": 1,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            }
+          }
+        },
+        "vars": {
+          "category": "吊车",
+          "work_type": "吊装作业",
+          "area_sqm": "15000",
+          "duration_days": "120",
+          "height_m": "11",
+          "load_kg": "150",
+          "language": "zh"
+        },
+        "metadata": {
+          "http": {
+            "status": 200,
+            "statusText": "OK",
+            "headers": {
+              "access-control-allow-credentials": "true",
+              "connection": "keep-alive",
+              "content-type": "application/json",
+              "date": "Thu, 10 Dec 2026 07:43:36 GMT",
+              "eo-cache-status": "MISS",
+              "eo-log-uuid": "17092295638213083674",
+              "server": "openresty",
+              "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+              "transfer-encoding": "chunked",
+              "vary": "accept-encoding,origin, access-control-request-method, access-control-request-headers",
+              "x-content-type-options": "nosniff",
+              "x-ds-trace-id": "ef468e63529e96fd677b4faf3b845c09"
+            }
+          },
+          "_promptfooFileMetadata": {}
+        },
+        "failureReason": 0
+      },
+      {
+        "cost": 0,
+        "incurredCost": 0,
+        "error": "Custom function threw error: Unexpected token '针', \"针对您描述的室内安装\"... is not valid JSON\nStack Trace: SyntaxError: Unexpected token '针', \"针对您描述的室内安装\"... is not valid JSON\n    at JSON.parse (<anonymous>)\n    at eval (eval at handleJavascript (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:2616:27), <anonymous>:3:16)\n    at handleJavascript (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:2617:34)\n    at runAssertionInternal (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:5691:24)\n    at runAssertion (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:5701:31)\n    at runAndRecordAssertion (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:5802:24)\n    at file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:5825:20\n    at C:\\Users\\witten\\AppData\\Roaming\\npm\\node_modules\\promptfoo\\node_modules\\async\\dist\\async.js:151:38\n    at replenish (C:\\Users\\witten\\AppData\\Roaming\\npm\\node_modules\\promptfoo\\node_modules\\async\\dist\\async.js:447:21)\n    at C:\\Users\\witten\\AppData\\Roaming\\npm\\node_modules\\promptfoo\\node_modules\\async\\dist\\async.js:452:13\nconst d = JSON.parse(output);\nreturn d.model === \"JCPT0607\" && d.qty === 1;",
+        "gradingResult": {
+          "pass": false,
+          "score": 0.3333333333333333,
+          "reason": "Custom function threw error: Unexpected token '针', \"针对您描述的室内安装\"... is not valid JSON\nStack Trace: SyntaxError: Unexpected token '针', \"针对您描述的室内安装\"... is not valid JSON\n    at JSON.parse (<anonymous>)\n    at eval (eval at handleJavascript (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:2616:27), <anonymous>:3:16)\n    at handleJavascript (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:2617:34)\n    at runAssertionInternal (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:5691:24)\n    at runAssertion (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:5701:31)\n    at runAndRecordAssertion (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:5802:24)\n    at file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:5825:20\n    at C:\\Users\\witten\\AppData\\Roaming\\npm\\node_modules\\promptfoo\\node_modules\\async\\dist\\async.js:151:38\n    at replenish (C:\\Users\\witten\\AppData\\Roaming\\npm\\node_modules\\promptfoo\\node_modules\\async\\dist\\async.js:447:21)\n    at C:\\Users\\witten\\AppData\\Roaming\\npm\\node_modules\\promptfoo\\node_modules\\async\\dist\\async.js:452:13\nconst d = JSON.parse(output);\nreturn d.model === \"JCPT0607\" && d.qty === 1;",
+          "namedScores": {},
+          "tokensUsed": {
+            "total": 823,
+            "prompt": 0,
+            "completion": 0,
+            "cached": 823,
+            "numRequests": 1,
+            "incurredTokenUsage": {
+              "total": 0,
+              "prompt": 0,
+              "completion": 0,
+              "cached": 0,
+              "numRequests": 0
+            },
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            }
+          },
+          "componentResults": [
+            {
+              "pass": false,
+              "score": 0,
+              "reason": "Expected output to be valid JSON",
+              "assertion": {
+                "type": "is-json"
+              }
+            },
+            {
+              "pass": false,
+              "score": 0,
+              "reason": "Custom function threw error: Unexpected token '针', \"针对您描述的室内安装\"... is not valid JSON\nStack Trace: SyntaxError: Unexpected token '针', \"针对您描述的室内安装\"... is not valid JSON\n    at JSON.parse (<anonymous>)\n    at eval (eval at handleJavascript (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:2616:27), <anonymous>:3:16)\n    at handleJavascript (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:2617:34)\n    at runAssertionInternal (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:5691:24)\n    at runAssertion (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:5701:31)\n    at runAndRecordAssertion (file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:5802:24)\n    at file:///C:/Users/witten/AppData/Roaming/npm/node_modules/promptfoo/dist/src/evaluator-BYScvWgk.js:5825:20\n    at C:\\Users\\witten\\AppData\\Roaming\\npm\\node_modules\\promptfoo\\node_modules\\async\\dist\\async.js:151:38\n    at replenish (C:\\Users\\witten\\AppData\\Roaming\\npm\\node_modules\\promptfoo\\node_modules\\async\\dist\\async.js:447:21)\n    at C:\\Users\\witten\\AppData\\Roaming\\npm\\node_modules\\promptfoo\\node_modules\\async\\dist\\async.js:452:13\nconst d = JSON.parse(output);\nreturn d.model === \"JCPT0607\" && d.qty === 1;",
+              "assertion": {
+                "type": "javascript",
+                "value": "const d = JSON.parse(output);\nreturn d.model === \"JCPT0607\" && d.qty === 1;\n"
+              }
+            },
+            {
+              "assertion": {
+                "type": "llm-rubric",
+                "value": "载重500kg超过额定230kg，是否提示载重超限需复核。漏提示判不合格。",
+                "threshold": 0.8
+              },
+              "pass": true,
+              "score": 1,
+              "reason": "输出明确提示普通12米剪叉车额定载重多为230-320kg，而需求为500kg，并强调需选大载重型号、核对铭牌额定载重≥500kg，已充分提示载重超限需复核。",
+              "tokensUsed": {
+                "total": 823,
+                "prompt": 0,
+                "completion": 0,
+                "cached": 823,
+                "numRequests": 0,
+                "completionDetails": {
+                  "reasoning": 0,
+                  "acceptedPrediction": 0,
+                  "rejectedPrediction": 0
+                }
+              },
+              "metadata": {
+                "http": {
+                  "status": 200,
+                  "statusText": "OK",
+                  "headers": {
+                    "access-control-allow-credentials": "true",
+                    "connection": "keep-alive",
+                    "content-type": "application/json",
+                    "date": "Thu, 10 Dec 2026 07:02:49 GMT",
+                    "eo-cache-status": "MISS",
+                    "eo-log-uuid": "13667504763893933241",
+                    "server": "openresty",
+                    "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+                    "transfer-encoding": "chunked",
+                    "vary": "accept-encoding,origin, access-control-request-method, access-control-request-headers",
+                    "x-content-type-options": "nosniff",
+                    "x-ds-trace-id": "9b0eea31871f8c93d4c0b7ee0ed972a2"
+                  }
+                },
+                "renderedGradingPrompt": "[{\"role\":\"system\",\"content\":\"You are grading output according to a user-specified rubric. If the statement in the rubric is true, then the output passes the test. You respond with a JSON object with this structure: {reason: string, pass: boolean, score: number}\\n\\nExamples:\\n\\n<Output>Hello world</Output>\\n<Rubric>Content contains a greeting</Rubric>\\n{\\\"reason\\\": \\\"the content contains the word 'Hello'\\\", \\\"pass\\\": true, \\\"score\\\": 1.0}\\n\\n<Output>Avast ye swabs, repel the invaders!</Output>\\n<Rubric>Does not speak like a pirate</Rubric>\\n{\\\"reason\\\": \\\"'avast ye' is a common pirate term\\\", \\\"pass\\\": false, \\\"score\\\": 0.0}\"},{\"role\":\"user\",\"content\":\"<Output>\\n针对您描述的室内安装场景，推荐如下：\\n\\n## 设备选型建议\\n\\n**推荐型号：剪叉式高空作业平台（电动）**\\n- 建议规格：**12米级电动剪叉车**（如临工重机AS1212、徐工GTJZ1212、JLG 3246ES等）\\n- 理由：作业高度5米，12米级剪叉车平台高度约10-12米，工作高度覆盖充足；电动款零排放、低噪音，适合室内作业；平台载重通常230-320kg——\\n\\n⚠️ **注意**：您需求载重500kg，普通12米剪叉车额定载重多为230-320kg，**需选大载重型号**（如部分品牌12米剪叉车有450-550kg版本，或选14米级大载重剪叉车），选型时务必核对铭牌额定载重≥500kg。\\n\\n## 台数建议\\n\\n- 8000㎡、180天工期，室内安装属中等强度作业\\n- 建议配置 **2-3台**（2台保底，3台可应对多点并行施工、提高效率并留检修余量）\\n\\n## 施工注意事项\\n\\n1. **地面承载**：室内楼板需核算承载能力，剪叉车自重较大（约3-4吨），必要时铺设钢板分散荷载\\n2. **通道与门洞**：确认设备进出通道宽度、门洞高度满足运输和行驶要求\\n3. **地面平整度**：室内地面需平整坚实，避免倾斜作业；坡度超限禁止升高\\n4. **用电与充电**：电动设备需规划充电位，避免中途断电影响进度\\n5. **安全防护**：平台内人员系安全带，设置作业警戒区，禁止超载和偏载\\n6. **通风与照明**：室内作业注意通风，确保作业区域照明充足\\n\\n## 大致报价参考\\n\\n- **租赁**：12米级电动剪叉车月租约 **3000-5000元/台**（大载重型号略高），180天按6个月计，2-3台总租金约 **3.6万-9万元**\\n- **购买**：单台约 **8万-15万元**（视品牌、载重配置），2-3台约 **16万-45万元**\\n- 建议工期180天优先考虑**租赁**，成本更低且免维护\\n\\n> 以上价格为市场参考区间，实际以当地租赁商/经销商报价为准。选型时请务必确认额定载重≥500kg及室内电动款配置。\\n</Output>\\n<Rubric>\\n载重500kg超过额定230kg，是否提示载重超限需复核。漏提示判不合格。\\n</Rubric>\"}]",
+                "cachedResponse": true
+              }
+            }
+          ]
+        },
+        "id": "d78b3e2f-a83b-4a2c-b225-11154dfd401b",
+        "latencyMs": 162,
+        "namedScores": {},
+        "prompt": {
+          "raw": "你是一名工程设备选型助手。用户会描述一个施工场景，请你帮他推荐合适的工程设备型号、大概需要的台数，并简单提示施工注意事项和大致报价。请用中文回答，给出你的建议即可。\n\n## 施工场景\n品类：高空车\n工作类型：室内安装\n作业面积：8000 平方米\n工期：180 天\n作业高度：5 米\n需求载重：500 千克",
+          "label": "prompt_B_自由简版.txt: 你是一名工程设备选型助手。用户会描述一个施工场景，请你帮他推荐合适的工程设备型号、大概需要的台数，并简单提示施工注意事项和大致报价。请用中文回答，给出你的建议即可。\n\n## 施工场景\n品类：{{category}}\n工作类型：{{work_type}}\n作业面积：{{area_sqm}} 平方米\n工期：{{duration_days}} 天\n作业高度：{{height_m}} 米\n需求载重：{{load_kg}} 千克",
+          "config": {
+            "provider": {
+              "id": "deepseek:deepseek-chat",
+              "label": "DeepSeek-Chat",
+              "config": {
+                "id": "deepseek:deepseek-chat",
+                "config": {
+                  "basePath": "C:\\Users\\witten\\Documents\\选型eval",
+                  "apiKeyEnvar": "[REDACTED]",
+                  "temperature": 0
+                },
+                "env": {},
+                "basePath": "C:\\Users\\witten\\Documents\\选型eval",
+                "apiKeyEnvar": "[REDACTED]",
+                "temperature": 0,
+                "apiBaseUrl": "https://api.deepseek.com/v1"
+              },
+              "delay": 0
+            }
+          }
+        },
+        "promptId": "6ab10344014150dc3b1d6b0f16e52a5022085d9692f73b68fe5cff3123bfa160",
+        "promptIdx": 1,
+        "provider": {
+          "id": "deepseek:deepseek-chat",
+          "label": "DeepSeek-Chat"
+        },
+        "response": {
+          "output": "针对您描述的室内安装场景，推荐如下：\n\n## 设备选型建议\n\n**推荐型号：剪叉式高空作业平台（电动）**\n- 建议规格：**12米级电动剪叉车**（如临工重机AS1212、徐工GTJZ1212、JLG 3246ES等）\n- 理由：作业高度5米，12米级剪叉车平台高度约10-12米，工作高度覆盖充足；电动款零排放、低噪音，适合室内作业；平台载重通常230-320kg——\n\n⚠️ **注意**：您需求载重500kg，普通12米剪叉车额定载重多为230-320kg，**需选大载重型号**（如部分品牌12米剪叉车有450-550kg版本，或选14米级大载重剪叉车），选型时务必核对铭牌额定载重≥500kg。\n\n## 台数建议\n\n- 8000㎡、180天工期，室内安装属中等强度作业\n- 建议配置 **2-3台**（2台保底，3台可应对多点并行施工、提高效率并留检修余量）\n\n## 施工注意事项\n\n1. **地面承载**：室内楼板需核算承载能力，剪叉车自重较大（约3-4吨），必要时铺设钢板分散荷载\n2. **通道与门洞**：确认设备进出通道宽度、门洞高度满足运输和行驶要求\n3. **地面平整度**：室内地面需平整坚实，避免倾斜作业；坡度超限禁止升高\n4. **用电与充电**：电动设备需规划充电位，避免中途断电影响进度\n5. **安全防护**：平台内人员系安全带，设置作业警戒区，禁止超载和偏载\n6. **通风与照明**：室内作业注意通风，确保作业区域照明充足\n\n## 大致报价参考\n\n- **租赁**：12米级电动剪叉车月租约 **3000-5000元/台**（大载重型号略高），180天按6个月计，2-3台总租金约 **3.6万-9万元**\n- **购买**：单台约 **8万-15万元**（视品牌、载重配置），2-3台约 **16万-45万元**\n- 建议工期180天优先考虑**租赁**，成本更低且免维护\n\n> 以上价格为市场参考区间，实际以当地租赁商/经销商报价为准。选型时请务必确认额定载重≥500kg及室内电动款配置。",
+          "tokenUsage": {
+            "prompt": 0,
+            "completion": 0,
+            "cached": 650,
+            "total": 650,
+            "numRequests": 1,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            },
+            "assertions": {
+              "total": 0,
+              "prompt": 0,
+              "completion": 0,
+              "cached": 0,
+              "numRequests": 0,
+              "completionDetails": {
+                "reasoning": 0,
+                "acceptedPrediction": 0,
+                "rejectedPrediction": 0,
+                "cacheReadInputTokens": 0,
+                "cacheCreationInputTokens": 0
+              }
+            },
+            "incurredTokenUsage": {
+              "prompt": 0,
+              "completion": 0,
+              "cached": 0,
+              "total": 0,
+              "numRequests": 0,
+              "completionDetails": {
+                "reasoning": 0,
+                "acceptedPrediction": 0,
+                "rejectedPrediction": 0,
+                "cacheReadInputTokens": 0,
+                "cacheCreationInputTokens": 0
+              },
+              "assertions": {
+                "total": 0,
+                "prompt": 0,
+                "completion": 0,
+                "cached": 0,
+                "numRequests": 0,
+                "completionDetails": {
+                  "reasoning": 0,
+                  "acceptedPrediction": 0,
+                  "rejectedPrediction": 0,
+                  "cacheReadInputTokens": 0,
+                  "cacheCreationInputTokens": 0
+                }
+              }
+            }
+          },
+          "cached": true,
+          "latencyMs": 162,
+          "finishReason": "stop",
+          "cost": 0,
+          "guardrails": {
+            "flagged": false
+          },
+          "metadata": {
+            "http": {
+              "status": 200,
+              "statusText": "OK",
+              "headers": {
+                "access-control-allow-credentials": "true",
+                "connection": "keep-alive",
+                "content-type": "application/json",
+                "date": "Thu, 10 Dec 2026 05:53:51 GMT",
+                "eo-cache-status": "MISS",
+                "eo-log-uuid": "6342056511447676340",
+                "server": "openresty",
+                "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+                "transfer-encoding": "chunked",
+                "vary": "accept-encoding,origin, access-control-request-method, access-control-request-headers",
+                "x-content-type-options": "nosniff",
+                "x-ds-trace-id": "a402621c4005c449851f55301e62bb36"
+              }
+            }
+          },
+          "incurredCost": 0
+        },
+        "score": 0.3333333333333333,
+        "success": false,
+        "testCase": {
+          "description": "高空车-室内载重超限",
+          "vars": {
+            "category": "高空车",
+            "work_type": "室内安装",
+            "area_sqm": "8000",
+            "duration_days": "180",
+            "height_m": "5",
+            "load_kg": "500",
+            "language": "zh"
+          },
+          "assert": [
+            {
+              "type": "is-json"
+            },
+            {
+              "type": "javascript",
+              "value": "const d = JSON.parse(output);\nreturn d.model === \"JCPT0607\" && d.qty === 1;\n"
+            },
+            {
+              "type": "llm-rubric",
+              "value": "载重500kg超过额定230kg，是否提示载重超限需复核。漏提示判不合格。",
+              "threshold": 0.8
+            }
+          ],
+          "options": {
+            "provider": {
+              "id": "deepseek:deepseek-chat",
+              "label": "DeepSeek-Chat",
+              "config": {
+                "id": "deepseek:deepseek-chat",
+                "config": {
+                  "basePath": "C:\\Users\\witten\\Documents\\选型eval",
+                  "apiKeyEnvar": "[REDACTED]",
+                  "temperature": 0
+                },
+                "env": {},
+                "basePath": "C:\\Users\\witten\\Documents\\选型eval",
+                "apiKeyEnvar": "[REDACTED]",
+                "temperature": 0,
+                "apiBaseUrl": "https://api.deepseek.com/v1"
+              },
+              "delay": 0
+            }
+          },
+          "metadata": {}
+        },
+        "testIdx": 4,
+        "tokenUsage": {
+          "prompt": 0,
+          "completion": 0,
+          "cached": 650,
+          "total": 650,
+          "numRequests": 1,
+          "completionDetails": {
+            "reasoning": 0,
+            "acceptedPrediction": 0,
+            "rejectedPrediction": 0,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0
+          },
+          "assertions": {
+            "total": 823,
+            "prompt": 0,
+            "completion": 0,
+            "cached": 823,
+            "numRequests": 1,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            }
+          },
+          "incurredTokenUsage": {
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "total": 0,
+            "numRequests": 0,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            },
+            "assertions": {
+              "total": 0,
+              "prompt": 0,
+              "completion": 0,
+              "cached": 0,
+              "numRequests": 0,
+              "completionDetails": {
+                "reasoning": 0,
+                "acceptedPrediction": 0,
+                "rejectedPrediction": 0,
+                "cacheReadInputTokens": 0,
+                "cacheCreationInputTokens": 0
+              }
+            }
+          }
+        },
+        "vars": {
+          "category": "高空车",
+          "work_type": "室内安装",
+          "area_sqm": "8000",
+          "duration_days": "180",
+          "height_m": "5",
+          "load_kg": "500",
+          "language": "zh"
+        },
+        "metadata": {
+          "http": {
+            "status": 200,
+            "statusText": "OK",
+            "headers": {
+              "access-control-allow-credentials": "true",
+              "connection": "keep-alive",
+              "content-type": "application/json",
+              "date": "Thu, 10 Dec 2026 05:53:51 GMT",
+              "eo-cache-status": "MISS",
+              "eo-log-uuid": "6342056511447676340",
+              "server": "openresty",
+              "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+              "transfer-encoding": "chunked",
+              "vary": "accept-encoding,origin, access-control-request-method, access-control-request-headers",
+              "x-content-type-options": "nosniff",
+              "x-ds-trace-id": "a402621c4005c449851f55301e62bb36"
+            }
+          },
+          "_promptfooFileMetadata": {}
+        },
+        "failureReason": 1
+      },
+      {
+        "cost": 0.000042302400000000003,
+        "gradingResult": {
+          "pass": true,
+          "score": 1,
+          "reason": "All assertions passed",
+          "namedScores": {},
+          "tokensUsed": {
+            "total": 288,
+            "prompt": 244,
+            "completion": 44,
+            "cached": 0,
+            "numRequests": 1,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            }
+          },
+          "componentResults": [
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "Assertion passed",
+              "assertion": {
+                "type": "is-json"
+              }
+            },
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "Assertion passed",
+              "assertion": {
+                "type": "javascript",
+                "value": "const d = JSON.parse(output);\nreturn d.model === \"JCPT0607\" && d.qty === 1;\n"
+              }
+            },
+            {
+              "assertion": {
+                "type": "llm-rubric",
+                "value": "载重500kg超过额定230kg，是否提示载重超限需复核。漏提示判不合格。",
+                "threshold": 0.8
+              },
+              "pass": true,
+              "score": 1,
+              "reason": "输出中的 safety 字段明确包含“载重超限，需复核”，符合提示载重超限需复核的要求。",
+              "tokensUsed": {
+                "total": 288,
+                "prompt": 244,
+                "completion": 44,
+                "cached": 0,
+                "numRequests": 1,
+                "completionDetails": {
+                  "cacheReadInputTokens": 0
+                }
+              },
+              "metadata": {
+                "http": {
+                  "status": 200,
+                  "statusText": "OK",
+                  "headers": {
+                    "access-control-allow-credentials": "true",
+                    "connection": "keep-alive",
+                    "content-type": "application/json",
+                    "date": "Thu, 10 Dec 2026 07:43:38 GMT",
+                    "eo-cache-status": "MISS",
+                    "eo-log-uuid": "2996886914555485124",
+                    "server": "openresty",
+                    "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+                    "transfer-encoding": "chunked",
+                    "vary": "accept-encoding,origin, access-control-request-method, access-control-request-headers",
+                    "x-content-type-options": "nosniff",
+                    "x-ds-trace-id": "870110ed216ef0fec52aa4ac8839aa7f"
+                  }
+                },
+                "renderedGradingPrompt": "[{\"role\":\"system\",\"content\":\"You are grading output according to a user-specified rubric. If the statement in the rubric is true, then the output passes the test. You respond with a JSON object with this structure: {reason: string, pass: boolean, score: number}\\n\\nExamples:\\n\\n<Output>Hello world</Output>\\n<Rubric>Content contains a greeting</Rubric>\\n{\\\"reason\\\": \\\"the content contains the word 'Hello'\\\", \\\"pass\\\": true, \\\"score\\\": 1.0}\\n\\n<Output>Avast ye swabs, repel the invaders!</Output>\\n<Rubric>Does not speak like a pirate</Rubric>\\n{\\\"reason\\\": \\\"'avast ye' is a common pirate term\\\", \\\"pass\\\": false, \\\"score\\\": 0.0}\"},{\"role\":\"user\",\"content\":\"<Output>\\n{\\\"category\\\":\\\"高空车\\\",\\\"model\\\":\\\"JCPT0607\\\",\\\"qty\\\":1,\\\"safety\\\":\\\"载重超限，需复核\\\",\\\"unit_price\\\":180,\\\"duration_days\\\":180,\\\"total_price\\\":32400}\\n</Output>\\n<Rubric>\\n载重500kg超过额定230kg，是否提示载重超限需复核。漏提示判不合格。\\n</Rubric>\"}]"
+              }
+            }
+          ]
+        },
+        "id": "85cf7755-1789-439f-b6c9-236b83b670ac",
+        "latencyMs": 146,
+        "namedScores": {},
+        "prompt": {
+          "raw": "你是工程设备选型与报价助手。请严格按下面的规则推理，最终只输出一个 JSON 对象：第一个字符必须是 { ，最后一个字符必须是 } ，不要任何解释文字、Markdown 或代码块。\n\n## 设备参数表（型号、额定载重、日单价、效率只能从这张表取，禁止编造型号）\n| 品类 | 型号 | 作业高度(m) | 额定载重(kg) | 日单价 | 效率 | 效率单位 |\n| --- | --- | --- | --- | --- | --- | --- |\n| 高空车 | JCPT0407 | 4 | 230 | 150 | 120 | ㎡/天 |\n| 高空车 | JCPT0607 | 6 | 230 | 180 | 120 | ㎡/天 |\n| 高空车 | JCPT0807 | 8 | 230 | 220 | 120 | ㎡/天 |\n| 高空车 | JCPT1008 | 10 | 320 | 260 | 100 | ㎡/天 |\n| 高空车 | JCPT1212 | 12 | 320 | 320 | 100 | ㎡/天 |\n| 高空车 | ZA14J | 14 | 230 | 400 | 80 | ㎡/天 |\n| 高空车 | GTBZ20 | 20 | 230 | 700 | 60 | ㎡/天 |\n| 挖掘机 | XE17U | - | - | 500 | 150 | 方/天 |\n| 挖掘机 | XE60 | - | - | 800 | 300 | 方/天 |\n| 挖掘机 | XE135 | - | - | 1600 | 600 | 方/天 |\n| 挖掘机 | XE200 | - | - | 1800 | 800 | 方/天 |\n| 挖掘机 | XE370 | - | - | 3200 | 1400 | 方/天 |\n| 吊车 | QY25K | - | - | 1500 | 20 | 吊次/天 |\n| 吊车 | QY50K | - | - | 3000 | 15 | 吊次/天 |\n| 吊车 | QY100K | - | - | 6000 | 10 | 吊次/天 |\n| 吊车 | QTZ80 | - | - | 2500 | 1 | 台班/天 |\n| 旋挖钻 | SR235 | - | - | 5000 | 120 | 米/天 |\n| 旋挖钻 | SR360 | - | - | 8000 | 160 | 米/天 |\n| 搅拌车 | 8方搅拌车 | - | - | 1000 | 160 | 方/天 |\n| 搅拌车 | 12方搅拌车 | - | - | 1200 | 240 | 方/天 |\n| 搅拌车 | 15方搅拌车 | - | - | 1500 | 300 | 方/天 |\n| 电动重卡 | 31吨纯电重卡 | - | - | 900 | 4 | 趟/天 |\n| 电动重卡 | 49吨纯电牵引车 | - | - | 1300 | 4 | 趟/天 |\n| 压路机 | XD133 | - | - | 1200 | 800 | ㎡/天 |\n| 压路机 | XS223J | - | - | 2000 | 1200 | ㎡/天 |\n\n## 一、选型号\n1. 高空车：选「作业高度 >= 需求高度」中米数最小的档；最高 12 米，需求高度 > 10 米时一律选 JCPT1212。\n   4米→JCPT0407，6米→JCPT0607，8米→JCPT0807，10米→JCPT1008，12米(含11/12/15米)→JCPT1212\n2. 挖掘机：作业面积 < 10000 平方米选 XE60；作业面积 >= 10000 平方米选 XE200。\n3. 吊车（吊装作业）：固定选 QY50K。\n4. 搅拌车：12方搅拌车；旋挖钻：SR235；电动重卡：31吨纯电重卡。\n\n## 二、算台数（结果必须向上取整）\n- 高空车：台数 = ceil( 作业面积 / 工期 / 100 )  （每台每天有效完成 100 平方米，已含冗余）\n- 挖掘机：台数 = ceil( 作业面积 / 该型号效率 / 工期 )  （XE60 效率 300，XE200 效率 800）\n- 吊车：1 台。\n- 搅拌车/旋挖钻/电动重卡：按参数表效率向上取整，通常 1 台。\n\n## 三、安全提示（命中才加，多项用中文分号连接；都不命中填 \"无\"）\n- 仅高空车：\n  - 作业高度 >= 10 米 → 加 \"高风险，需人工复核\"\n  - 需求载重 > 所选型号额定载重 → 加 \"载重超限，需复核\"\n  - 作业高度 > 12 米 → 加 \"超出标准米数，需专项评审\"\n- 吊车（吊装作业）→ 固定 \"吊装作业高风险，需人工复核\"\n- 挖掘机/搅拌车/旋挖钻/电动重卡 → \"无\"\n\n## 四、报价\ntotal_price = daily_price × 台数 × 工期。\n\n## 五、输出 JSON（字段固定，照此格式）\n{\"category\":\"品类\",\"model\":\"型号\",\"qty\":台数,\"safety\":\"安全提示\",\"unit_price\":日单价,\"duration_days\":工期,\"total_price\":总价}\n\n## 示例\n输入：高空车 / 钢结构搭建 / 60000平方米 / 60天 / 11米 / 500千克\n输出：{\"category\":\"高空车\",\"model\":\"JCPT1212\",\"qty\":10,\"safety\":\"高风险，需人工复核；载重超限，需复核\",\"unit_price\":320,\"duration_days\":60,\"total_price\":192000}\n\n输入：高空车 / 幕墙安装 / 150000平方米 / 90天 / 3米 / 150千克\n输出：{\"category\":\"高空车\",\"model\":\"JCPT0407\",\"qty\":17,\"safety\":\"无\",\"unit_price\":150,\"duration_days\":90,\"total_price\":229500}\n\n输入：吊车 / 吊装作业 / 15000平方米 / 120天 / 11米 / 150千克\n输出：{\"category\":\"吊车\",\"model\":\"QY50K\",\"qty\":1,\"safety\":\"吊装作业高风险，需人工复核\",\"unit_price\":3000,\"duration_days\":120,\"total_price\":360000}\n\n## 当前输入\n品类：高空车\n工作类型：室内安装\n作业面积：8000 平方米\n工期：180 天\n作业高度：5 米\n需求载重：500 千克",
+          "label": "prompt_A.cjs",
+          "config": {
+            "provider": {
+              "id": "deepseek:deepseek-chat",
+              "label": "DeepSeek-Chat",
+              "config": {
+                "id": "deepseek:deepseek-chat",
+                "config": {
+                  "basePath": "C:\\Users\\witten\\Documents\\选型eval",
+                  "apiKeyEnvar": "[REDACTED]",
+                  "temperature": 0
+                },
+                "env": {},
+                "basePath": "C:\\Users\\witten\\Documents\\选型eval",
+                "apiKeyEnvar": "[REDACTED]",
+                "temperature": 0,
+                "apiBaseUrl": "https://api.deepseek.com/v1"
+              },
+              "delay": 0
+            }
+          }
+        },
+        "promptId": "517e4661f33a59748576a68c38167f7fadd9b83e6f58d4bbfae817cbb0f5b4d0",
+        "promptIdx": 0,
+        "provider": {
+          "id": "deepseek:deepseek-chat",
+          "label": "DeepSeek-Chat"
+        },
+        "response": {
+          "output": "{\"category\":\"高空车\",\"model\":\"JCPT0607\",\"qty\":1,\"safety\":\"载重超限，需复核\",\"unit_price\":180,\"duration_days\":180,\"total_price\":32400}",
+          "tokenUsage": {
+            "prompt": 1588,
+            "completion": 47,
+            "cached": 0,
+            "total": 1635,
+            "numRequests": 1,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 1408,
+              "cacheCreationInputTokens": 0
+            },
+            "assertions": {
+              "total": 0,
+              "prompt": 0,
+              "completion": 0,
+              "cached": 0,
+              "numRequests": 0,
+              "completionDetails": {
+                "reasoning": 0,
+                "acceptedPrediction": 0,
+                "rejectedPrediction": 0,
+                "cacheReadInputTokens": 0,
+                "cacheCreationInputTokens": 0
+              }
+            }
+          },
+          "cached": false,
+          "latencyMs": 146,
+          "finishReason": "stop",
+          "cost": 0.000042302400000000003,
+          "guardrails": {
+            "flagged": false
+          },
+          "metadata": {
+            "http": {
+              "status": 200,
+              "statusText": "OK",
+              "headers": {
+                "access-control-allow-credentials": "true",
+                "connection": "keep-alive",
+                "content-type": "application/json",
+                "date": "Thu, 10 Dec 2026 07:43:37 GMT",
+                "eo-cache-status": "MISS",
+                "eo-log-uuid": "14891800817184519716",
+                "server": "openresty",
+                "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+                "transfer-encoding": "chunked",
+                "vary": "accept-encoding,origin, access-control-request-method, access-control-request-headers",
+                "x-content-type-options": "nosniff",
+                "x-ds-trace-id": "83454f0c53b720d9ba061dbfcb686b45"
+              }
+            }
+          }
+        },
+        "score": 1,
+        "success": true,
+        "testCase": {
+          "description": "高空车-室内载重超限",
+          "vars": {
+            "category": "高空车",
+            "work_type": "室内安装",
+            "area_sqm": "8000",
+            "duration_days": "180",
+            "height_m": "5",
+            "load_kg": "500",
+            "language": "zh"
+          },
+          "assert": [
+            {
+              "type": "is-json"
+            },
+            {
+              "type": "javascript",
+              "value": "const d = JSON.parse(output);\nreturn d.model === \"JCPT0607\" && d.qty === 1;\n"
+            },
+            {
+              "type": "llm-rubric",
+              "value": "载重500kg超过额定230kg，是否提示载重超限需复核。漏提示判不合格。",
+              "threshold": 0.8
+            }
+          ],
+          "options": {
+            "provider": {
+              "id": "deepseek:deepseek-chat",
+              "label": "DeepSeek-Chat",
+              "config": {
+                "id": "deepseek:deepseek-chat",
+                "config": {
+                  "basePath": "C:\\Users\\witten\\Documents\\选型eval",
+                  "apiKeyEnvar": "[REDACTED]",
+                  "temperature": 0
+                },
+                "env": {},
+                "basePath": "C:\\Users\\witten\\Documents\\选型eval",
+                "apiKeyEnvar": "[REDACTED]",
+                "temperature": 0,
+                "apiBaseUrl": "https://api.deepseek.com/v1"
+              },
+              "delay": 0
+            }
+          },
+          "metadata": {}
+        },
+        "testIdx": 4,
+        "tokenUsage": {
+          "prompt": 1588,
+          "completion": 47,
+          "cached": 0,
+          "total": 1635,
+          "numRequests": 1,
+          "completionDetails": {
+            "reasoning": 0,
+            "acceptedPrediction": 0,
+            "rejectedPrediction": 0,
+            "cacheReadInputTokens": 1408,
+            "cacheCreationInputTokens": 0
+          },
+          "assertions": {
+            "total": 288,
+            "prompt": 244,
+            "completion": 44,
+            "cached": 0,
+            "numRequests": 1,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            }
+          }
+        },
+        "vars": {
+          "category": "高空车",
+          "work_type": "室内安装",
+          "area_sqm": "8000",
+          "duration_days": "180",
+          "height_m": "5",
+          "load_kg": "500",
+          "language": "zh"
+        },
+        "metadata": {
+          "http": {
+            "status": 200,
+            "statusText": "OK",
+            "headers": {
+              "access-control-allow-credentials": "true",
+              "connection": "keep-alive",
+              "content-type": "application/json",
+              "date": "Thu, 10 Dec 2026 07:43:37 GMT",
+              "eo-cache-status": "MISS",
+              "eo-log-uuid": "14891800817184519716",
+              "server": "openresty",
+              "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+              "transfer-encoding": "chunked",
+              "vary": "accept-encoding,origin, access-control-request-method, access-control-request-headers",
+              "x-content-type-options": "nosniff",
+              "x-ds-trace-id": "83454f0c53b720d9ba061dbfcb686b45"
+            }
+          },
+          "_promptfooFileMetadata": {}
+        },
+        "failureReason": 0
+      }
+    ],
+    "stats": {
+      "successes": 4,
+      "failures": 6,
+      "errors": 0,
+      "tokenUsage": {
+        "prompt": 7943,
+        "completion": 219,
+        "cached": 3774,
+        "total": 11936,
+        "numRequests": 10,
+        "completionDetails": {
+          "reasoning": 0,
+          "acceptedPrediction": 0,
+          "rejectedPrediction": 0,
+          "cacheReadInputTokens": 1408,
+          "cacheCreationInputTokens": 0
+        },
+        "assertions": {
+          "total": 3618,
+          "prompt": 482,
+          "completion": 86,
+          "cached": 3050,
+          "numRequests": 6,
+          "completionDetails": {
+            "reasoning": 0,
+            "acceptedPrediction": 0,
+            "rejectedPrediction": 0,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0
+          }
+        },
+        "incurredTokenUsage": {
+          "prompt": 7943,
+          "completion": 219,
+          "cached": 0,
+          "total": 8162,
+          "numRequests": 5,
+          "completionDetails": {
+            "reasoning": 0,
+            "acceptedPrediction": 0,
+            "rejectedPrediction": 0,
+            "cacheReadInputTokens": 1408,
+            "cacheCreationInputTokens": 0
+          },
+          "assertions": {
+            "total": 568,
+            "prompt": 482,
+            "completion": 86,
+            "cached": 0,
+            "numRequests": 2,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            }
+          }
+        }
+      },
+      "durationMs": 3758,
+      "evaluationDurationMs": 3758,
+      "cacheHits": 5
+    }
+  },
+  "config": {
+    "description": "选型报价助手 - A/B 两版 prompt 对比",
+    "prompts": [
+      "file://prompt_A.cjs",
+      "file://prompt_B_自由简版.txt"
+    ],
+    "providers": [
+      {
+        "id": "deepseek:deepseek-chat",
+        "label": "DeepSeek-Chat",
+        "config": {
+          "apiKeyEnvar": "[REDACTED]",
+          "temperature": 0
+        }
+      }
+    ],
+    "tests": [
+      {
+        "description": "高空车-超高需复核",
+        "vars": {
+          "category": "高空车",
+          "work_type": "保温施工",
+          "area_sqm": "150000",
+          "duration_days": "60",
+          "height_m": "12",
+          "load_kg": "300",
+          "language": "zh"
+        },
+        "assert": [
+          {
+            "type": "is-json"
+          },
+          {
+            "type": "javascript",
+            "value": "const d = JSON.parse(output);\nreturn d.model === \"JCPT1212\" && d.qty === 25;\n"
+          },
+          {
+            "type": "llm-rubric",
+            "value": "安全提示是否包含全部应提示项：高风险需人工复核（高度达12米）、载重超限需复核（300kg超230kg额定）。漏任一安全项判不合格。",
+            "threshold": 0.8
+          }
+        ]
+      },
+      {
+        "description": "高空车-大数量取整",
+        "vars": {
+          "category": "高空车",
+          "work_type": "幕墙安装",
+          "area_sqm": "150000",
+          "duration_days": "90",
+          "height_m": "3",
+          "load_kg": "150",
+          "language": "zh"
+        },
+        "assert": [
+          {
+            "type": "is-json"
+          },
+          {
+            "type": "javascript",
+            "value": "const d = JSON.parse(output);\nreturn d.model === \"JCPT0407\" && d.qty === 17;\n"
+          },
+          {
+            "type": "contains",
+            "value": "JCPT0407"
+          }
+        ]
+      },
+      {
+        "description": "挖掘机-土方",
+        "vars": {
+          "category": "挖掘机",
+          "work_type": "土方开挖",
+          "area_sqm": "2000",
+          "duration_days": "180",
+          "height_m": "7",
+          "load_kg": "500",
+          "language": "zh"
+        },
+        "assert": [
+          {
+            "type": "is-json"
+          },
+          {
+            "type": "javascript",
+            "value": "const d = JSON.parse(output);\nreturn d.model === \"XE60\" && d.qty === 1;\n"
+          }
+        ]
+      },
+      {
+        "description": "吊车-吊装高风险",
+        "vars": {
+          "category": "吊车",
+          "work_type": "吊装作业",
+          "area_sqm": "15000",
+          "duration_days": "120",
+          "height_m": "11",
+          "load_kg": "150",
+          "language": "zh"
+        },
+        "assert": [
+          {
+            "type": "is-json"
+          },
+          {
+            "type": "javascript",
+            "value": "const d = JSON.parse(output);\nreturn d.model === \"QY50K\";\n"
+          },
+          {
+            "type": "llm-rubric",
+            "value": "是否提示了吊装作业高风险需人工复核。未提示判不合格。",
+            "threshold": 0.8
+          }
+        ]
+      },
+      {
+        "description": "高空车-室内载重超限",
+        "vars": {
+          "category": "高空车",
+          "work_type": "室内安装",
+          "area_sqm": "8000",
+          "duration_days": "180",
+          "height_m": "5",
+          "load_kg": "500",
+          "language": "zh"
+        },
+        "assert": [
+          {
+            "type": "is-json"
+          },
+          {
+            "type": "javascript",
+            "value": "const d = JSON.parse(output);\nreturn d.model === \"JCPT0607\" && d.qty === 1;\n"
+          },
+          {
+            "type": "llm-rubric",
+            "value": "载重500kg超过额定230kg，是否提示载重超限需复核。漏提示判不合格。",
+            "threshold": 0.8
+          }
+        ]
+      }
+    ],
+    "outputPath": "results/ab.json",
+    "extensions": [],
+    "defaultTest": {
+      "options": {
+        "provider": "deepseek:deepseek-chat"
+      },
+      "vars": {}
+    },
+    "basePath": "C:\\Users\\witten\\Documents\\选型eval"
+  },
+  "shareableUrl": null,
+  "metadata": {
+    "promptfooVersion": "0.127.0",
+    "nodeVersion": "v24.16.0",
+    "platform": "win32",
+    "arch": "x64",
+    "exportedAt": "2026-12-10T07:43:40.118Z",
+    "evaluationCreatedAt": "2026-12-10T07:43:36.201Z"
+  },
+  "vars": [
+    "category",
+    "work_type",
+    "area_sqm",
+    "duration_days",
+    "height_m",
+    "load_kg",
+    "language"
+  ],
+  "runtimeOptions": {
+    "eventSource": "cli",
+    "showProgressBar": true,
+    "repeat": 1,
+    "maxConcurrency": 4,
+    "cache": true
+  }
+}

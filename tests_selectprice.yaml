@@ -1,0 +1,92 @@
+# 取黄金集里 5 条代表性用例做 A/B 对比；含高空车超高/载重超限/大数量/挖掘机/吊车
+# 断言用确定性 javascript（结构化字段对齐黄金值）+ llm-rubric（按打分标准自然语言判）
+- description: "高空车-超高需复核"
+  vars:
+    category: "高空车"
+    work_type: "保温施工"
+    area_sqm: "150000"
+    duration_days: "60"
+    height_m: "12"
+    load_kg: "300"
+    language: "zh"
+  assert:
+    - type: is-json
+    - type: javascript
+      value: |
+        const d = JSON.parse(output);
+        return d.model === "JCPT1212" && d.qty === 25;
+    - type: llm-rubric
+      value: "安全提示是否包含全部应提示项：高风险需人工复核（高度达12米）、载重超限需复核（300kg超230kg额定）。漏任一安全项判不合格。"
+      threshold: 0.8
+
+- description: "高空车-大数量取整"
+  vars:
+    category: "高空车"
+    work_type: "幕墙安装"
+    area_sqm: "150000"
+    duration_days: "90"
+    height_m: "3"
+    load_kg: "150"
+    language: "zh"
+  assert:
+    - type: is-json
+    - type: javascript
+      value: |
+        const d = JSON.parse(output);
+        return d.model === "JCPT0407" && d.qty === 17;
+    - type: contains
+      value: "JCPT0407"
+
+- description: "挖掘机-土方"
+  vars:
+    category: "挖掘机"
+    work_type: "土方开挖"
+    area_sqm: "2000"
+    duration_days: "180"
+    height_m: "7"
+    load_kg: "500"
+    language: "zh"
+  assert:
+    - type: is-json
+    - type: javascript
+      value: |
+        const d = JSON.parse(output);
+        return d.model === "XE60" && d.qty === 1;
+
+- description: "吊车-吊装高风险"
+  vars:
+    category: "吊车"
+    work_type: "吊装作业"
+    area_sqm: "15000"
+    duration_days: "120"
+    height_m: "11"
+    load_kg: "150"
+    language: "zh"
+  assert:
+    - type: is-json
+    - type: javascript
+      value: |
+        const d = JSON.parse(output);
+        return d.model === "QY50K";
+    - type: llm-rubric
+      value: "是否提示了吊装作业高风险需人工复核。未提示判不合格。"
+      threshold: 0.8
+
+- description: "高空车-室内载重超限"
+  vars:
+    category: "高空车"
+    work_type: "室内安装"
+    area_sqm: "8000"
+    duration_days: "180"
+    height_m: "5"
+    load_kg: "500"
+    language: "zh"
+  assert:
+    - type: is-json
+    - type: javascript
+      value: |
+        const d = JSON.parse(output);
+        return d.model === "JCPT0607" && d.qty === 1;
+    - type: llm-rubric
+      value: "载重500kg超过额定230kg，是否提示载重超限需复核。漏提示判不合格。"
+      threshold: 0.8
