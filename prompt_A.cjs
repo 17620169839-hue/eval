@@ -26,6 +26,27 @@ module.exports = async ({ vars }) => {
   }
   const specTable = lines.join('\n');
 
+  const area = Number(vars.area_sqm) || 0;
+  const duration = Math.max(1, Number(vars.duration_days) || 1);
+  const category = vars.category || '';
+
+  // 让模型只做“选型号 + 安全提示”，台数交给明确公式，避免模型用“通常 1 台”偷懒。
+  let workload, workloadUnit, workloadNote;
+  if (category === '高空车') {
+    workload = area; workloadUnit = '㎡'; workloadNote = '高空车用有效效率 100 ㎡/天';
+  } else if (category === '挖掘机') {
+    workload = area; workloadUnit = '方'; workloadNote = '面积按土方量占位';
+  } else if (category === '吊车') {
+    workload = Math.max(1, Math.ceil(area / 500)); workloadUnit = '吊次'; workloadNote = '缺吊次字段，按面积/500估算';
+  } else if (category === '旋挖钻') {
+    workload = Math.max(1, Math.ceil(area / 100)); workloadUnit = '延米'; workloadNote = '缺桩长字段，按面积/100估算';
+  } else if (category === '搅拌车') {
+    workload = area * 0.2; workloadUnit = '方'; workloadNote = '混凝土量按面积×0.2m³估算';
+  } else if (category === '电动重卡') {
+    workload = Math.max(1, Math.ceil(area / 1000)); workloadUnit = '趟'; workloadNote = '缺运量字段，按面积/1000估算';
+  } else {
+    workload = area; workloadUnit = '㎡'; workloadNote = '';
+  }
   const prompt = `你是工程设备选型与报价助手。请严格按下面的规则推理，最终只输出一个 JSON 对象：第一个字符必须是 { ，最后一个字符必须是 } ，不要任何解释文字、Markdown 或代码块。
 
 ## 设备参数表（型号、额定载重、日单价、效率只能从这张表取，禁止编造型号）
@@ -39,10 +60,10 @@ ${specTable}
 4. 搅拌车：12方搅拌车；旋挖钻：SR235；电动重卡：31吨纯电重卡。
 
 ## 二、算台数（结果必须向上取整）
-- 高空车：台数 = ceil( 作业面积 / 工期 / 100 )  （每台每天有效完成 100 平方米，已含冗余）
-- 挖掘机：台数 = ceil( 作业面积 / 该型号效率 / 工期 )  （XE60 效率 300，XE200 效率 800）
-- 吊车：1 台。
-- 搅拌车/旋挖钻/电动重卡：按参数表效率向上取整，通常 1 台。
+本单工作量 workload = ${workload} ${workloadUnit}（${workloadNote}）。
+台数 = ceil( workload / (工期 × 所选型号“效率”) )，最少 1 台。
+- 高空车：不使用表内 120/100 等值，统一按有效效率 100 ㎡/天计算。
+- 挖掘机/吊车/搅拌车/旋挖钻/电动重卡：效率取所选型号在参数表里的“效率”列，单位与 workload 对齐。
 
 ## 三、安全提示（命中才加，多项用中文分号连接；都不命中填 "无"）
 - 仅高空车：

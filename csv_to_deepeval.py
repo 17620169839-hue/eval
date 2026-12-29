@@ -11,10 +11,11 @@
 #   - BadCase 表也是你代码里按 threshold 过滤后自己写出的 CSV, 不是网页自动生成。
 import os, csv, json, math, sys, re
 
-GOLD = r"C:\Users\witten\Documents\选型eval\选型报价_合成评测集.csv"      # 黄金集(含 expected_model/qty/safety)
-SPEC = r"C:\Users\witten\Documents\选型eval\设备参数表.csv"               # 设备参数表(用于规则打分/报价)
+HERE = os.path.dirname(os.path.abspath(__file__))
+GOLD = os.path.join(HERE, "选型报价_合成评测集.csv")   # 黄金集(含 expected_model/qty/safety)
+SPEC = os.path.join(HERE, "设备参数表.csv")            # 设备参数表(用于规则打分/报价)
 THRESHOLD = 0.7                       # 低于此分进 BadCase
-BADCASE_OUT = "badcase.csv"
+BADCASE_OUT = os.path.join(HERE, "badcase.csv")
 
 # ---------- 读 CSV ----------
 def load_csv(p):
